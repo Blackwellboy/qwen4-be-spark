@@ -74,8 +74,15 @@ Basalt is MIT (`patches/LICENSE-basalt-MIT`).
 
 ## Many users
 
-Basalt runs one model copy and its DFlash2 path does not batch well: past 8 users it gains little. For several users a vLLM
-setup with DFlash2 and an NVFP4 KV cache is faster on the same Spark; our side-by-side numbers go here once measured.
+Basalt runs one model copy and its DFlash2 path does not batch well. For several users, vLLM (MyLLMBox's image with DFlash2 and an
+NVFP4 KV cache) serving our NVFP4 build is faster on the same Spark. Same prompts, greedy, 400-token answers, total tok/s:
+
+| Users | 1 | 8 | 16 | 64 | 128 |
+|---|---|---|---|---|---|
+| vLLM + DFlash2 (our NVFP4) | 85 | 225-260 | 363-413 | 761-781 | 848-862 |
+| Basalt + DFlash2 (Q4_K pack) | 150 | 190-197 | 218-224 | 307-310 | max 64 |
+
+Use Basalt for one user and vLLM when several people share the Spark.
 
 ## Limits
 
