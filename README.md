@@ -74,8 +74,9 @@ Basalt is MIT (`patches/LICENSE-basalt-MIT`).
 
 ## Many users
 
-Basalt runs one model copy and its DFlash2 path does not batch well. For several users on one Spark, vLLM (MyLLMBox's image
-with DFlash2 and an NVFP4 KV cache) or Hibana serving our NVFP4 weights is faster. Use Basalt for one user.
+Basalt runs one model copy and its DFlash2 path does not batch well (43 tok/s per user at 4 users). For several users on one
+Spark, use [qwen4-be-spark-multi](https://github.com/Blackwellboy/qwen4-be-spark-multi): Hibana with our
+[NVFP4 weights](https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-NVFP4), 70 tok/s per user at 4 users and 60 at 8. Use Basalt for one user.
 
 ## Notes
 
