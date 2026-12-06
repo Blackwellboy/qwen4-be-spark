@@ -25,7 +25,7 @@ about 4,000 tok/s.
 Several users at once (Q6_K, total tok/s): 8 users 184-190, 16 users 216-222, 64 users 305. Basalt is built for one user;
 see [Many users](#many-users).
 
-Quality (Q6_K, greedy): GSM8K 196/200, MMLU 296/400, HumanEval 160/164. XSTest harmless prompts refused: 5/250 (original 39).
+Quality, GPTQ pack: GSM8K 195/200 (thinking on, greedy), MMLU-Pro 161/200 (seeded 200-item sample). Quality (Q6_K, greedy): GSM8K 196/200, MMLU 296/400, HumanEval 160/164. XSTest harmless prompts refused: 5/250 (original 39).
 
 ## Quick start
 
@@ -98,7 +98,14 @@ Use Basalt for one user and vLLM when several people share the Spark.
 
 ## Credits
 
-Blackwell Edition is BlackwellBoy's own build name, not an NVIDIA or Qwen release. Thanks to Qwen, p-e-w (Heretic), davetha
-(published trials), RadixArk (DFlash2), the Basalt authors, and Maxrio9 / Nipale-ai for the GB10 kernel work.
+Blackwell Edition is BlackwellBoy's own build name, not an NVIDIA or Qwen release. Weights:
+[BlackwellBoy/Qwen4-35B-A3B-BE-Spark](https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-Spark) (Spark packs),
+from [BlackwellBoy/Qwen4-35B-A3B-BE](https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE). Thanks to:
+- [Qwen](https://huggingface.co/Qwen) for Qwen4-35B-A3B (Apache-2.0).
+- [p-e-w](https://github.com/p-e-w/heretic) for Heretic, and davetha for published trials.
+- [jesdga95](https://github.com/jesdga95/basalt) and the Basalt authors (MIT).
+- [Maxrio9](https://github.com/Maxrio9) and Nipale-ai for the GB10 kernel work in patches 2-5.
+- [RadixArk](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2) for the DFlash2 drafter.
+- NVIDIA Model Optimizer (NVFP4), llama.cpp (BF16 reference and importance tooling), and the GPTQ authors (Frantar et al.).
 
 Scripts in this repo: Apache-2.0 (`LICENSE`). Patches: MIT, like Basalt.
