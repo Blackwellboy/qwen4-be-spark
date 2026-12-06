@@ -1,0 +1,8 @@
+{"pack": "gptq", "round": 1, "mode": "greedy", "think": false, "code": 171.0, "prose": 96.5, "chat": 115.1, "other": 87.0}
+{"pack": "gptq", "round": 1, "mode": "sampled", "think": false, "code": 171.0, "prose": 101.9, "chat": 119.5, "other": 92.7}
+{"pack": "gptq", "round": 2, "mode": "greedy", "think": false, "code": 180.4, "prose": 104.0, "chat": 120.0, "other": 98.4}
+{"pack": "gptq", "round": 2, "mode": "sampled", "think": false, "code": 173.9, "prose": 98.2, "chat": 114.6, "other": 88.7}
+{"pack": "gptq", "round": 3, "mode": "greedy", "think": false, "code": 181.7, "prose": 97.9, "chat": 117.4, "other": 97.5}
+{"pack": "gptq", "round": 3, "mode": "sampled", "think": false, "code": 168.2, "prose": 99.0, "chat": 115.1, "other": 93.5}
+{"pack": "gptq", "round": 4, "mode": "greedy", "think": false, "code": 182.2, "prose": 99.6, "chat": 115.3, "other": 99.5}
+{"pack": "gptq", "round": 4, "mode": "sampled", "think": false, "code": 175.0, "prose": 97.1, "chat": 117.6, "other": 94.0}

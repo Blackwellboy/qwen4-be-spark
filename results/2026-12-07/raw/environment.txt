@@ -1,0 +1,13 @@
+Date: 7 Dec 2026 (AEDT), runs 02:13-03:25.
+Recipe: github.com/Blackwellboy/qwen4-be-spark at 958efcf1eff286166e342a4dc618a84727ef1385, ./build.sh unchanged
+  (later commits up to 833061c change only README and the placeholder file name in serve/; settings identical).
+Engine: Basalt fb5945a3208863664524124014518fa8a9ec9524 + patches/0001-0010 (cat patches/*.patch | sha256sum = 78703eda14b1f1c6d988a063d0a62b527a6dd94e19a454c2b05e1d0de4e31f28).
+  Patched source tree (git rev-parse HEAD^{tree}) 04852c798616acc521230cdbf6c58b94cb44cf21, identical on two Sparks that built it.
+Model file: Qwen4-35B-A3B-BE-Spark-GPTQ-Q4K-QSA5-DFlash2.basalt, 45,868,308,019 bytes,
+  sha256 3a5546f0c0dc8a068f466581aca28c42c733df2f09cabb3fb2671f4c83b881ec (same as the Hugging Face file's LFS sha256).
+Server: serve/serve.sh with serve/spark.json as published (drafter dflash2, exp q80p_2048=1, ple-io ram, int8 KV,
+  262,144 context, max-running 8). Client on the same Spark (127.0.0.1).
+Host (Spark A, all numbers here): NVIDIA DGX Spark GB10, 128 GB, Ubuntu 24.04.5, kernel 7.0.0-1019-nvidia, driver 580.178.04,
+  CUDA 13.0.88, vm.compaction_proactiveness=0. The .basalt file was read from network storage (load 531 s); weights are
+  resident in memory once loaded, so decode speed does not depend on it.
+GSM8K / MMLU-Pro: run the same night on a third Spark with a clean build of the same recipe (port 8090), scripts/qual.py.

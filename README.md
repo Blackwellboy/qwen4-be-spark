@@ -11,9 +11,11 @@ DFlash2 block drafter built in, and the settings a Spark needs.
 
 | File | Code | Prose | Chat | KL vs our BF16 | Same top token |
 |---|---|---|---|---|---|
-| **`Qwen4-35B-A3B-BE-Spark-GPTQ-Q4K-QSA5-DFlash2.basalt`** (45.9 GB) | **169-176 tok/s** | **101-107** | 115 | **0.073** | **90.0%** |
+| **`Qwen4-35B-A3B-BE-Spark-GPTQ-Q4K-QSA5-DFlash2.basalt`** (45.9 GB) | **169-176 tok/s** | **96-104** | 115 | **0.073** | **90.0%** |
 
-Clean build of this recipe, 7 Dec (2 rounds, greedy): 176 code / 101 prose / 115 chat. The 30 DeltaNet layers are GPTQ Q4_K
+Clean build of this recipe, 7 Dec (2 rounds, greedy): 176 code / 101 prose / 115 chat. Re-measured 7 Dec (4 runs each,
+greedy and sampled): code 168-182, prose 96-104, chat 115-120; prose was listed as 101-107 before
+([results/2026-12-07](results/2026-12-07/)). The 30 DeltaNet layers are GPTQ Q4_K
 and the 10 full-attention layers GPTQ Q5_K, with GPTQ calibrated on our own model's answers: Q6_K's accuracy at almost Q4_K's
 speed. For comparison (builds not published): plain Q6_K dense KL 0.067 / 89.9%, 156-166 code / 88-94 prose; plain Q4_K
 dense KL 0.102 / 87.4%, 165-186 / 96-101. Needs patch 10.
@@ -22,6 +24,15 @@ Routed experts are NVFP4 and shared experts Q6_K. Greedy, thinking off, 400-toke
 across rounds with different prompts. Basalt is built for one user; see [Many users](#many-users).
 
 Quality: GSM8K 195/200 (thinking on, greedy), MMLU-Pro 161/200 (seeded 200-item sample, greedy).
+
+Long prompts (sampled, 1,000-token answers, median of 8): 127 tok/s at 1.6K tokens, 119 at 30K, 113 at 116K, 109 at 216K;
+prompt reading 3,900-4,400 tok/s from 30K up. Three-needle recall: 3/3 at 35K and 138K (2 of 2 each), 3/3 at 262K,
+2/3 at 252K (answer cut by the 60-token cap).
+
+Several users at once, published settings (`max-running: 8`, total tok/s): 8 users 192, 16 users 194-196, 64 users
+192-193 (requests past 8 wait their turn).
+
+All 7 Dec measurements, raw data and scripts: [results/2026-12-07](results/2026-12-07/).
 
 ## Quick start
 

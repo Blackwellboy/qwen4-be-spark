@@ -1,0 +1,258 @@
+[
+ {
+  "prompt": 1808,
+  "tokens": 760,
+  "first_word_s": 0.62,
+  "tok_s": 113.7,
+  "kind": "prose",
+  "depth": 2000
+ },
+ {
+  "prompt": 1420,
+  "tokens": 1000,
+  "first_word_s": 0.53,
+  "tok_s": 139.7,
+  "kind": "code",
+  "depth": 2000
+ },
+ {
+  "prompt": 1722,
+  "tokens": 797,
+  "first_word_s": 0.59,
+  "tok_s": 89.7,
+  "kind": "story",
+  "depth": 2000
+ },
+ {
+  "prompt": 1806,
+  "tokens": 1000,
+  "first_word_s": 0.61,
+  "tok_s": 174.4,
+  "kind": "table",
+  "depth": 2000
+ },
+ {
+  "prompt": 1499,
+  "tokens": 723,
+  "first_word_s": 0.54,
+  "tok_s": 102.7,
+  "kind": "prose",
+  "depth": 2000
+ },
+ {
+  "prompt": 1575,
+  "tokens": 1000,
+  "first_word_s": 0.56,
+  "tok_s": 148.0,
+  "kind": "code",
+  "depth": 2000
+ },
+ {
+  "prompt": 1528,
+  "tokens": 766,
+  "first_word_s": 0.54,
+  "tok_s": 92.5,
+  "kind": "story",
+  "depth": 2000
+ },
+ {
+  "prompt": 1325,
+  "tokens": 1000,
+  "first_word_s": 0.51,
+  "tok_s": 169.8,
+  "kind": "table",
+  "depth": 2000
+ },
+ {
+  "prompt": 32720,
+  "tokens": 845,
+  "first_word_s": 7.62,
+  "tok_s": 105.8,
+  "kind": "prose",
+  "depth": 32000
+ },
+ {
+  "prompt": 31331,
+  "tokens": 1000,
+  "first_word_s": 7.32,
+  "tok_s": 132.6,
+  "kind": "code",
+  "depth": 32000
+ },
+ {
+  "prompt": 27592,
+  "tokens": 717,
+  "first_word_s": 6.37,
+  "tok_s": 89.8,
+  "kind": "story",
+  "depth": 32000
+ },
+ {
+  "prompt": 32235,
+  "tokens": 1000,
+  "first_word_s": 7.26,
+  "tok_s": 170.1,
+  "kind": "table",
+  "depth": 32000
+ },
+ {
+  "prompt": 27198,
+  "tokens": 696,
+  "first_word_s": 6.54,
+  "tok_s": 100.8,
+  "kind": "prose",
+  "depth": 32000
+ },
+ {
+  "prompt": 29196,
+  "tokens": 1000,
+  "first_word_s": 6.53,
+  "tok_s": 140.8,
+  "kind": "code",
+  "depth": 32000
+ },
+ {
+  "prompt": 29960,
+  "tokens": 902,
+  "first_word_s": 6.71,
+  "tok_s": 90.9,
+  "kind": "story",
+  "depth": 32000
+ },
+ {
+  "prompt": 28465,
+  "tokens": 1000,
+  "first_word_s": 6.36,
+  "tok_s": 154.5,
+  "kind": "table",
+  "depth": 32000
+ },
+ {
+  "prompt": 121899,
+  "tokens": 752,
+  "first_word_s": 28.96,
+  "tok_s": 101.1,
+  "kind": "prose",
+  "depth": 128000
+ },
+ {
+  "prompt": 107993,
+  "tokens": 1000,
+  "first_word_s": 26.15,
+  "tok_s": 134.8,
+  "kind": "code",
+  "depth": 128000
+ },
+ {
+  "prompt": 115859,
+  "tokens": 978,
+  "first_word_s": 27.99,
+  "tok_s": 88.0,
+  "kind": "story",
+  "depth": 128000
+ },
+ {
+  "prompt": 122007,
+  "tokens": 1000,
+  "first_word_s": 29.53,
+  "tok_s": 124.8,
+  "kind": "table",
+  "depth": 128000
+ },
+ {
+  "prompt": 116867,
+  "tokens": 749,
+  "first_word_s": 28.68,
+  "tok_s": 91.6,
+  "kind": "prose",
+  "depth": 128000
+ },
+ {
+  "prompt": 108924,
+  "tokens": 1000,
+  "first_word_s": 26.28,
+  "tok_s": 145.6,
+  "kind": "code",
+  "depth": 128000
+ },
+ {
+  "prompt": 113481,
+  "tokens": 797,
+  "first_word_s": 27.31,
+  "tok_s": 92.0,
+  "kind": "story",
+  "depth": 128000
+ },
+ {
+  "prompt": 116897,
+  "tokens": 1000,
+  "first_word_s": 28.17,
+  "tok_s": 141.0,
+  "kind": "table",
+  "depth": 128000
+ },
+ {
+  "prompt": 219835,
+  "tokens": 1000,
+  "first_word_s": 57.31,
+  "tok_s": 89.8,
+  "kind": "prose",
+  "depth": 240000
+ },
+ {
+  "prompt": 211757,
+  "tokens": 1000,
+  "first_word_s": 54.11,
+  "tok_s": 150.4,
+  "kind": "code",
+  "depth": 240000
+ },
+ {
+  "prompt": 216625,
+  "tokens": 938,
+  "first_word_s": 55.43,
+  "tok_s": 82.9,
+  "kind": "story",
+  "depth": 240000
+ },
+ {
+  "prompt": 206672,
+  "tokens": 1000,
+  "first_word_s": 52.36,
+  "tok_s": 127.6,
+  "kind": "table",
+  "depth": 240000
+ },
+ {
+  "prompt": 220994,
+  "tokens": 524,
+  "first_word_s": 56.27,
+  "tok_s": 88.4,
+  "kind": "prose",
+  "depth": 240000
+ },
+ {
+  "prompt": 222067,
+  "tokens": 1000,
+  "first_word_s": 57.35,
+  "tok_s": 133.9,
+  "kind": "code",
+  "depth": 240000
+ },
+ {
+  "prompt": 215890,
+  "tokens": 881,
+  "first_word_s": 55.41,
+  "tok_s": 83.1,
+  "kind": "story",
+  "depth": 240000
+ },
+ {
+  "prompt": 209742,
+  "tokens": 1000,
+  "first_word_s": 53.45,
+  "tok_s": 136.0,
+  "kind": "table",
+  "depth": 240000
+ }
+]

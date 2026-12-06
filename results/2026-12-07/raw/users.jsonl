@@ -1,0 +1,8 @@
+{"pack": "gptq", "session": 1, "users": 1, "total_tok_s": 178.9, "per_user_tok_s": 195.4}
+{"pack": "gptq", "session": 1, "users": 8, "total_tok_s": 191.7, "per_user_tok_s": 26.4}
+{"pack": "gptq", "session": 1, "users": 16, "total_tok_s": 193.8, "per_user_tok_s": 26.4}
+{"pack": "gptq", "session": 1, "users": 64, "total_tok_s": 191.5, "per_user_tok_s": 26.0}
+{"pack": "gptq", "session": 2, "users": 1, "total_tok_s": 173.0, "per_user_tok_s": 188.3}
+{"pack": "gptq", "session": 2, "users": 8, "total_tok_s": 191.7, "per_user_tok_s": 26.7}
+{"pack": "gptq", "session": 2, "users": 16, "total_tok_s": 195.8, "per_user_tok_s": 26.8}
+{"pack": "gptq", "session": 2, "users": 64, "total_tok_s": 192.6, "per_user_tok_s": 26.6}
