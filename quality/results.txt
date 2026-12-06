@@ -1,0 +1,9 @@
+chunks 32  rows 8160
+PPL 6.2229 +/- 0.1815   base PPL 6.1765   ln(PPL/base) 0.00749
+KLD mean 0.06731  median 0.02044  p99 0.7653  max 3.8489
+same top-1 89.87%   mean |dlogp| of the base top-1 0.13454
+
+chunks 32  rows 8160
+PPL 6.2570 +/- 0.1814   base PPL 6.1765   ln(PPL/base) 0.01295
+KLD mean 0.10248  median 0.03352  p99 1.0882  max 6.7909
+same top-1 87.40%   mean |dlogp| of the base top-1 0.18155

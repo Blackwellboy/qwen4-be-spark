@@ -1,0 +1,62 @@
+From b1db78fac312d4a19a5a86ed2cb783d0158353b0 Mon Sep 17 00:00:00 2001
+From: Maxrio9 <70799635+Maxrio9@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 10:58:53 +0100
+Subject: [PATCH 2/9] qwen4exp: A3B single-row QSA query split and unrolled
+ 2048-wide GDN gates (same bits)
+
+Ported onto upstream jesdga95/basalt PR #1263 head af7153c7.  #1263 already routes the
+2048-wide GDN layers through the fused window path (828a8296), the 2048-wide mid chain
+(a9e55be2), the segmented split recurrence (f6f13abe) and dense_tc GDN z / QSA k/v (9b716a9e),
+so our 0e5978d0 / 944a95cb / 57008b75 GDN projection overrides are omitted in favour of
+upstream's.  Kept from 0e5978d0 (bit-identical scheduling only):
+- record_qsa: the QSA query-projection half split at N=2048 (record_layer's matching early
+  start lands with the DFlash 2 tap commit, which edits the same lines).
+- verify_kernels: gdn_ab_multi rows of 2048 take the unrolled kernel (the same bits).
+
+Equal collaborators: Lasse (Maxrio9) and Niklas Lenz (Nipale-ai / @niklaslenz_ai).
+
+Co-authored-by: Niklas Lenz <236170788+Nipale-ai@users.noreply.github.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 8e60be7c1a1eb5c5617d4cadb5e7a990a71cda4c)
+---
+ src/models/qwen4exp/decode/verify/record_qsa.cpp |  2 +-
+ src/models/qwen4exp/kernels/verify_kernels.cu    | 10 ++++++++++
+ 2 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/models/qwen4exp/decode/verify/record_qsa.cpp b/src/models/qwen4exp/decode/verify/record_qsa.cpp
+index 7a5e4b69..7d0dbb50 100644
+--- a/src/models/qwen4exp/decode/verify/record_qsa.cpp
++++ b/src/models/qwen4exp/decode/verify/record_qsa.cpp
+@@ -89,7 +89,7 @@ bool Verifier::WindowRecorder::qsa(int64_t l, const LayerView& v, bool read_q8)
+     const bool qsaf_wide = ((fused_pre && (qb || n == 1)) || fused_q4) && v_.qs_[0] != nullptr;
+     // the query projection's query rows first; its gate rows, which only the merge reads, beside the selection and the
+     // attention chunks
+-    const bool qhalf = qsaf_wide && !v_.batch_rec_ && N == 2560 &&
++    const bool qhalf = qsaf_wide && !v_.batch_rec_ && (N == 2560 || N == 2048) &&
+                        qsa_qproj_half_supported(wq->native_type, wq->native_data, (int) N, (int) (NH * 2 * HD));
+     // the indexer appends gate the scores, the K/V appends the attention chunks: each on its own branch,
+     // joined after the query post, which runs beside them
+diff --git a/src/models/qwen4exp/kernels/verify_kernels.cu b/src/models/qwen4exp/kernels/verify_kernels.cu
+index 8dd3cfd4..3c042bc6 100644
+--- a/src/models/qwen4exp/kernels/verify_kernels.cu
++++ b/src/models/qwen4exp/kernels/verify_kernels.cu
+@@ -1041,6 +1041,16 @@ static void gdn_ab_multi_tile(const float* x, const uint16_t* w_alpha, const uin
+         else
+             launch_pdl(gdn_ab_multi_unrolled_kernel<kVerifySegMaxT, 10>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
+                        x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
++    } else if (n_embd == 32 * 8 * 8) {   // rows of 2048 take the unrolled kernel (the same bits)
++        if (n_tok <= 4)
++            launch_pdl(gdn_ab_multi_unrolled_kernel<4, 8>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
++                       x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
++        else if (n_tok <= 6)
++            launch_pdl(gdn_ab_multi_unrolled_kernel<6, 8>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
++                       x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
++        else
++            launch_pdl(gdn_ab_multi_unrolled_kernel<kVerifySegMaxT, 8>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
++                       x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
+     } else if (n_tok <= 4) {
+         launch_pdl(gdn_ab_multi_kernel<4>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
+                    x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
+-- 
+2.43.0
+

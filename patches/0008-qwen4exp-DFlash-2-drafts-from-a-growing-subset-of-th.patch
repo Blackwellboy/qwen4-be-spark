@@ -1,0 +1,302 @@
+From c2aba41248a3018f9d250dfc1c1ca3e4b8192b28 Mon Sep 17 00:00:00 2001
+From: Blackwellboy <76774064+Blackwellboy@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 03:08:39 +1100
+Subject: [PATCH 8/9] qwen4exp: DFlash 2 drafts from a growing subset of the
+ head, its weights in NVFP4
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../basalt/models/qwen4exp/decode/dflash2.hpp |  17 ++-
+ src/models/qwen4exp/decode/dflash2.cpp        | 140 +++++++++++++-----
+ src/models/qwen4exp/serve/drafter_pick.hpp    |   4 +-
+ src/models/qwen4exp/serve/qfn_slots.cpp       |   1 +
+ 4 files changed, 122 insertions(+), 40 deletions(-)
+
+diff --git a/include/basalt/models/qwen4exp/decode/dflash2.hpp b/include/basalt/models/qwen4exp/decode/dflash2.hpp
+index 96808fe2..e444855e 100644
+--- a/include/basalt/models/qwen4exp/decode/dflash2.hpp
++++ b/include/basalt/models/qwen4exp/decode/dflash2.hpp
+@@ -53,9 +53,10 @@ public:
+     bool load(const FileRange& section, const Json& meta, const ModelGeometry& g, int sessions, std::string& err);
+     /// The target's head (Q8_0 rows the native MMVQ takes) and its vocabulary.
+     bool bind(const NativeHead* head, int64_t n_vocab, std::string& err);
+-    /// The pack's draft vocabulary (the MTP's): the drafts come from its base rows, and for a while after a token only its
+-    /// added rows hold from all of them.  Before `bind`; an empty range leaves the whole head.
++    /// The pack's draft vocabulary (the MTP's), whose base rows the drafts come from.  Before `bind`.
+     void set_draft_vocab(const FileRange& r) { draft_vocab_ = r; }
++    /// A request's prompt: tokens the draft head's subset lacks are taken in.
++    void note_prompt(const int64_t* ids, int64_t n);
+     bool on() const { return w_ != nullptr; }
+     const Dflash2Config& config() const { return c_; }
+     int drafts() const { return c_.block - 1; }
+@@ -102,9 +103,15 @@ private:
+     FileRange draft_vocab_;
+     uint8_t* dhead_ = nullptr;            // the head's rows of the draft vocabulary, the base ones first
+     int32_t* dmap_ = nullptr;             // a row's token
+-    int64_t n_base_ = 0, n_all_ = 0;
+-    std::vector<uint8_t> in_base_;        // token -> 1: a base row holds it
+-    std::vector<int> wide_;               // per session: drafts left that read every row
++    static constexpr int64_t kFirstIds = 32768;
++    static constexpr int kExtraRows = 8192, kExtraBatch = 1024;
++    void note(int64_t t);
++    void take_in(cudaStream_t s);
++    int64_t n_base_ = 0, n_sub_ = 0, x_at_ = 0;   // its rows, those in use with the taken in ones, the next of these
++    std::vector<uint8_t> in_sub_;                 // token -> 1: a row holds it, or it waits for one
++    std::vector<int32_t> pend_, extra_;           // the waiting tokens; the taken in rows' tokens
++    int32_t *xids_ = nullptr, *h_xids_ = nullptr;
++    std::vector<std::pair<const uint16_t*, float*>> fp4_;   // the matrices in NVFP4 planes and their scales
+     bool q8_ = false;        // the products' matrices are Q8 planes (the selector's stay BF16)
+     uint8_t* w_ = nullptr;   // the section's bytes on the device
+     const uint16_t *fc_ = nullptr, *sel_h_ = nullptr, *pred_ = nullptr, *succ_ = nullptr;
+diff --git a/src/models/qwen4exp/decode/dflash2.cpp b/src/models/qwen4exp/decode/dflash2.cpp
+index 39a02ff0..8a514ff1 100644
+--- a/src/models/qwen4exp/decode/dflash2.cpp
++++ b/src/models/qwen4exp/decode/dflash2.cpp
+@@ -8,6 +8,7 @@
+ #include "basalt/kernels/gqa_attn.hpp"
+ #include "basalt/kernels/logprobs.hpp"
+ #include "basalt/kernels/native_mmvq.hpp"
++#include "basalt/kernels/nvfp4_planes.hpp"
+ #include "basalt/kernels/window_segs.hpp"
+ #include "basalt/models/qwen4exp/decode/native_head.hpp"
+ #include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
+@@ -83,6 +84,7 @@ bool Dflash2Config::from_meta(const Json& meta, const ModelGeometry& g, Dflash2C
+ Dflash2Drafter::~Dflash2Drafter() {
+     for (void* p : allocs_) cudaFree(p);
+     if (h_meta_) cudaFreeHost(h_meta_);
++    if (h_xids_) cudaFreeHost(h_xids_);
+     if (h_ids_) cudaFreeHost(h_ids_);
+     if (h_conf_) cudaFreeHost(h_conf_);
+     for (Lane& ln : lane_)
+@@ -162,7 +164,10 @@ bool Dflash2Drafter::load(const FileRange& section, const Json& meta, const Mode
+     const int groups = (int) (N / c_.conv_group);
+     // the products' matrices as Q8_0 planes: half the bytes a draft reads (the drafts may differ, the text never does)
+     q8_ = std::getenv("BASALT_DFLASH2_BF16") == nullptr;
+-    auto wm = [&](const std::string& name, int64_t rows, int64_t K) -> const uint16_t* {
++    const char* f4 = std::getenv("BASALT_DFLASH2_FP4");   // 0: Q8 planes only, 1: the MLPs in NVFP4, 2 (the default): the attention too
++    const int lv = f4 != nullptr ? std::atoi(f4) : 2;
++    const bool mlp4 = q8_ && lv > 0, attn4 = mlp4 && lv > 1;
++    auto wm = [&](const std::string& name, int64_t rows, int64_t K, bool fp4 = false) -> const uint16_t* {
+         const uint16_t* dv = bf(name, rows * K);
+         if (!q8_ || dv == nullptr) return dv;
+         const uint16_t* src = (const uint16_t*) (host.data() + ((const uint8_t*) dv - w_));
+@@ -184,6 +189,22 @@ bool Dflash2Drafter::load(const FileRange& section, const Json& meta, const Mode
+                     }
+             });
+         for (std::thread& t : th) t.join();
++        if (fp4) {   // NVFP4 planes: a quarter of the BF16 bytes
++            std::vector<uint8_t> blk((size_t) (rows * (K / 32) * 34));
++            for (int64_t b = 0; b < rows * (K / 32); ++b) {
++                std::memcpy(blk.data() + b * 34, &scales[b], 2);
++                std::memcpy(blk.data() + b * 34 + 2, codes + b * 32, 32);
++            }
++            void *tmp = nullptr, *pl = dev(kernels::nvfp4p::bytes(rows, K), ok);
++            float* sc = (float*) dev(4, ok);
++            if (!ok || cudaMalloc(&tmp, blk.size()) != cudaSuccess) { err = "dflash2: out of device memory"; return nullptr; }
++            cudaMemcpy(tmp, blk.data(), blk.size(), cudaMemcpyHostToDevice);
++            kernels::nvfp4p::from_q8(tmp, rows, K, pl, sc, nullptr);
++            cudaDeviceSynchronize();
++            cudaFree(tmp);
++            fp4_.push_back({(const uint16_t*) pl, sc});
++            return (const uint16_t*) pl;
++        }
+         void* d = dev(out.size(), ok);
+         if (!ok || cudaMemcpy(d, out.data(), out.size(), cudaMemcpyHostToDevice) != cudaSuccess) { err = "dflash2: out of device memory"; return nullptr; }
+         return (const uint16_t*) d;
+@@ -203,13 +224,13 @@ bool Dflash2Drafter::load(const FileRange& section, const Json& meta, const Mode
+     for (int l = 0; l < c_.layers && err.empty(); ++l) {
+         const std::string p = "layers." + std::to_string(l) + ".";
+         Layer& D = L_[(size_t) l];
+-        D.q = wm(p + "self_attn.q_proj.weight", AQ, N);
+-        D.k = wm(p + "self_attn.k_proj.weight", KV, N);
+-        D.v = wm(p + "self_attn.v_proj.weight", KV, N);
+-        D.o = wm(p + "self_attn.o_proj.weight", N, AQ);
+-        D.gate = wm(p + "mlp.gate_proj.weight", c_.ff, N);
+-        D.up = wm(p + "mlp.up_proj.weight", c_.ff, N);
+-        D.down = wm(p + "mlp.down_proj.weight", N, c_.ff);
++        D.q = wm(p + "self_attn.q_proj.weight", AQ, N, attn4);
++        D.k = wm(p + "self_attn.k_proj.weight", KV, N, attn4);
++        D.v = wm(p + "self_attn.v_proj.weight", KV, N, attn4);
++        D.o = wm(p + "self_attn.o_proj.weight", N, AQ, attn4);
++        D.gate = wm(p + "mlp.gate_proj.weight", c_.ff, N, mlp4);
++        D.up = wm(p + "mlp.up_proj.weight", c_.ff, N, mlp4);
++        D.down = wm(p + "mlp.down_proj.weight", N, c_.ff, mlp4);
+         D.conv_a = wm(p + "attention_conv.kernel_projection.weight", 4LL * groups, N);
+         D.conv_f = wm(p + "mlp_conv.kernel_projection.weight", 4LL * groups, N);
+         D.attn_norm = f32(p + "input_layernorm.weight", N);
+@@ -280,7 +301,7 @@ bool Dflash2Drafter::load(const FileRange& section, const Json& meta, const Mode
+         cl.n = 0;
+         for (int64_t r : rows) cl.m[cl.n++].rows = r;
+         size_t p = 0, t = 0;
+-        for (const wg::Format f : {wg::Format::Bf16, wg::Format::Q8}) {
++        for (const wg::Format f : {wg::Format::Bf16, wg::Format::Q8, wg::Format::Nvfp4}) {
+             size_t pf = 0, tf = 0;
+             cl.fmt = f;
+             wg::workspace_need(cl, pf, tf);
+@@ -323,32 +344,43 @@ bool Dflash2Drafter::bind(const NativeHead* head, int64_t n_vocab, std::string&
+     if (sel_rows_ != n_vocab) { err = "dflash2: the selector's vocabulary is not the target's"; return false; }
+     head_ = head;
+     n_vocab_ = n_vocab;
+-    wide_.assign(rings_.size(), 0);
+-    const char* sv = std::getenv("BASALT_DFLASH2_SUBSET");   // 0: the whole head
+-    std::vector<uint8_t> raw;
+-    std::string rerr;
+-    if ((sv == nullptr || std::atoi(sv) != 0) && !draft_vocab_.empty() && read_range(draft_vocab_, raw, rerr) && raw.size() >= 4096 * 4) {
+-        const int32_t* ids = (const int32_t*) raw.data();
+-        const int64_t n = (int64_t) (raw.size() / 4);
+-        n_base_ = n;
+-        for (int64_t i = 1; i < n; ++i)
+-            if (ids[i] < ids[i - 1]) { n_base_ = i; break; }   // the added ids follow the base in id order
+-        n_base_ = std::min(n, (n_base_ + 127) / 128 * 128);
+-        in_base_.assign((size_t) n_vocab, 0);
+-        for (int64_t i = 0; i < n; ++i) {
+-            if (ids[i] < 0 || ids[i] >= n_vocab) { err = "dflash2: the draft vocabulary holds a token id outside the vocabulary"; return false; }
+-            if (i < n_base_) in_base_[(size_t) ids[i]] = 1;
++    // The drafts come from a subset of the head's rows: the pack's base draft vocabulary and the first ids (the tokenizer's ids
++    // are in the order its merges were made), then rows taken in for tokens the subset lacks as prompts and replies hold them.
++    const char* sv = std::getenv("BASALT_DFLASH2_SUBSET");   // the first ids it holds; 0: the whole head
++    const int64_t first_ids = sv != nullptr ? std::atoll(sv) : kFirstIds;
++    if (first_ids > 0) {
++        std::vector<uint8_t> raw;
++        std::string rerr;
++        in_sub_.assign((size_t) n_vocab, 0);
++        for (int64_t i = 0; i < std::min(first_ids, n_vocab); ++i) in_sub_[(size_t) i] = 1;
++        if (!draft_vocab_.empty() && read_range(draft_vocab_, raw, rerr)) {
++            const int32_t* v = (const int32_t*) raw.data();
++            for (int64_t i = 0; i < (int64_t) (raw.size() / 4); ++i) {
++                if (i > 0 && v[i] < v[i - 1]) break;   // the added ids follow the base in id order
++                if (v[i] >= 0 && v[i] < n_vocab) in_sub_[(size_t) v[i]] = 1;
++            }
+         }
++        std::vector<int32_t> ids;
++        for (int64_t i = 0; i < n_vocab; ++i)
++            if (in_sub_[(size_t) i]) ids.push_back((int32_t) i);
++        n_base_ = (int64_t) ids.size();
++        n_sub_ = n_base_;
++        ids.resize((size_t) (n_base_ + kExtraRows + 128), ids[0]);
++        const int64_t n = (int64_t) ids.size();
+         bool room = true;
+         dhead_ = (uint8_t*) dev((size_t) n * head->row_bytes(), room);
+         dmap_ = (int32_t*) dev((size_t) n * 4, room);
+-        if (!room) { err = "dflash2: the draft head does not fit"; return false; }
+-        cudaMemcpy(dmap_, ids, (size_t) n * 4, cudaMemcpyHostToDevice);
++        xids_ = (int32_t*) dev((size_t) kExtraBatch * 4, room);
++        if (!room || cudaHostAlloc((void**) &h_xids_, (size_t) kExtraBatch * 4, cudaHostAllocDefault) != cudaSuccess) {
++            err = "dflash2: the draft head does not fit";
++            return false;
++        }
++        cudaMemcpy(dmap_, ids.data(), (size_t) n * 4, cudaMemcpyHostToDevice);
+         kernels::gather_rows((const uint8_t*) head->weights(), (int64_t) head->row_bytes(), dmap_, n, dhead_, nullptr);
+         if (head->planes()) kernels::q80p_unpack(dhead_, n, nullptr, (int) n_embd_);   // the copy is plain Q8_0 rows
+         cudaDeviceSynchronize();
+-        n_all_ = n;
+-        basalt::log::info("basalt dflash2", "draft head: %lld base rows, %lld in all", (long long) n_base_, (long long) n_all_);
++        cudaMemset(dmap_ + n_base_, 0xff, (size_t) (n - n_base_) * 4);   // rows not taken yet: no token
++        basalt::log::info("basalt dflash2", "draft head: %lld rows and up to %d taken in from the text", (long long) n_base_, kExtraRows);
+     }
+     // the drafts come from the head's first rows (the tokenizer's ids are in the order its merges were made, so the rest are rare)
+     if (const char* v = std::getenv("BASALT_DFLASH2_VOCAB"); v != nullptr && std::atoll(v) >= 32768) n_vocab_ = std::min<int64_t>(n_vocab, std::atoll(v));
+@@ -366,7 +398,11 @@ void Dflash2Drafter::gemm(const uint16_t* const* w, const int64_t* rows, float*
+     cl.fmt = q8_ && w[0] != sel_h_ ? wg::Format::Q8 : wg::Format::Bf16;
+     cl.K = K;
+     cl.n = n;
+-    for (int i = 0; i < n; ++i) cl.m[i] = {(const uint8_t*) w[i], rows[i], nullptr, y[i], rows[i]};
++    for (int i = 0; i < n; ++i) {
++        cl.m[i] = {(const uint8_t*) w[i], rows[i], nullptr, y[i], rows[i]};
++        for (const auto& f : fp4_)
++            if (f.first == w[i]) { cl.fmt = wg::Format::Nvfp4; cl.m[i].scale = f.second; }
++    }
+     wg::gemm(cl, act, T, ws, s);
+ }
+ 
+@@ -464,6 +500,45 @@ bool Dflash2Drafter::commit_window(const int* sess, const int* row0, const int*
+     return true;
+ }
+ 
++void Dflash2Drafter::note(int64_t t) {
++    if (dhead_ == nullptr || t < 0 || t >= (int64_t) in_sub_.size() || in_sub_[(size_t) t]) return;
++    in_sub_[(size_t) t] = 1;
++    pend_.push_back((int32_t) t);
++}
++
++void Dflash2Drafter::note_prompt(const int64_t* ids, int64_t n) {
++    for (int64_t i = std::max<int64_t>(0, n - 32768); i < n; ++i) note(ids[i]);
++}
++
++// The noted tokens' head rows behind the subset's, ahead of the draft on its stream; full, the oldest rows go.
++void Dflash2Drafter::take_in(cudaStream_t s) {
++    if (pend_.empty()) return;
++    const int64_t rb = (int64_t) head_->row_bytes();
++    if (pend_.size() > (size_t) kExtraRows) {   // a prompt of many such tokens: its last ones
++        for (size_t i = 0; i + kExtraRows < pend_.size(); ++i) in_sub_[(size_t) pend_[i]] = 0;
++        pend_.erase(pend_.begin(), pend_.end() - kExtraRows);
++    }
++    extra_.resize((size_t) kExtraRows, -1);
++    for (size_t at = 0; at < pend_.size();) {
++        const int64_t room = std::min<int64_t>({(int64_t) (pend_.size() - at), kExtraBatch, kExtraRows - x_at_});
++        cudaStreamSynchronize(s);   // the staging is free (a token is new to the subset once)
++        for (int64_t i = 0; i < room; ++i) {
++            int32_t& old = extra_[(size_t) (x_at_ + i)];
++            if (old >= 0) in_sub_[(size_t) old] = 0;
++            h_xids_[i] = old = pend_[at + (size_t) i];
++        }
++        const int64_t row = n_base_ + x_at_;
++        cudaMemcpyAsync(xids_, h_xids_, (size_t) room * 4, cudaMemcpyHostToDevice, s);
++        kernels::gather_rows((const uint8_t*) head_->weights(), rb, xids_, room, dhead_ + row * rb, s);
++        if (head_->planes()) kernels::q80p_unpack(dhead_ + row * rb, room, s, (int) n_embd_);
++        cudaMemcpyAsync(dmap_ + row, xids_, (size_t) room * 4, cudaMemcpyDeviceToDevice, s);
++        n_sub_ = std::max(n_sub_, row + room);
++        x_at_ = (x_at_ + room) % kExtraRows;
++        at += (size_t) room;
++    }
++    pend_.clear();
++}
++
+ bool Dflash2Drafter::draft(int sess, int32_t anchor, int64_t pos, cudaStream_t s, std::string& err) {
+     if (sess < 0 || (size_t) sess >= rings_.size() || head_ == nullptr) {
+         err = "dflash2: a draft for a session the drafter does not hold";
+@@ -558,10 +633,9 @@ bool Dflash2Drafter::draft(int sess, int32_t anchor, int64_t pos, cudaStream_t s
+     int64_t nv = n_vocab_;
+     const void* hw = head_->weights();
+     if (dhead_ != nullptr) {
+-        int& wide = wide_[(size_t) sess];
+-        if (anchor >= 0 && (size_t) anchor < in_base_.size() && !in_base_[(size_t) anchor]) wide = 8;
+-        nv = wide > 0 ? n_all_ : n_base_;
+-        wide = std::max(0, wide - 1);
++        note(anchor);
++        take_in(s);
++        nv = (n_sub_ + 127) / 128 * 128;
+         hw = dhead_;
+     }
+     if (dhead_ == nullptr && head_->planes()) kernels::q80p_mmvq(hw, hq_, logits_, (int) N, (int) nv, D1, s);   // the same bits
+diff --git a/src/models/qwen4exp/serve/drafter_pick.hpp b/src/models/qwen4exp/serve/drafter_pick.hpp
+index 694ce577..cfedf969 100644
+--- a/src/models/qwen4exp/serve/drafter_pick.hpp
++++ b/src/models/qwen4exp/serve/drafter_pick.hpp
+@@ -30,9 +30,9 @@ struct DrafterPick {
+     int windows = 0;
+     basalt::core::DraftCumAdapt cum[2];   ///< each drafter's draft-length rule
+ 
+-    /// The draft-length rule's threshold of drafter `d` (BASALT_TH_DFLASH2, BASALT_TH_MTP: times it)
++    /// The draft-length rule's threshold of drafter `d` (the rule's times a factor: its table rates drafts lower than these drafters are accepted)
+     float th(int d) const {
+-        static const float scale[2] = {env("BASALT_TH_DFLASH2", 1.0f), env("BASALT_TH_MTP", 1.0f)};
++        static const float scale[2] = {env("BASALT_TH_DFLASH2", 0.6f), env("BASALT_TH_MTP", 0.65f)};
+         return cum[d].th() * scale[d];
+     }
+ 
+diff --git a/src/models/qwen4exp/serve/qfn_slots.cpp b/src/models/qwen4exp/serve/qfn_slots.cpp
+index 59d278b6..27b6900e 100644
+--- a/src/models/qwen4exp/serve/qfn_slots.cpp
++++ b/src/models/qwen4exp/serve/qfn_slots.cpp
+@@ -315,6 +315,7 @@ int64_t QfnEngine::slot_read(int b, const basalt::model::PrefillRequest& r, std:
+             mtp.begin_request(ids, last + 1);
+         }
+     }
++    if (df_on && !reading_.count(b)) dflash2.note_prompt(ids, last + 1);
+     df_read_sess = b;
+     reading_.insert(b);
+     sp.should_stop = [&] { return r.stop && r.stop(); };
+-- 
+2.43.0
+

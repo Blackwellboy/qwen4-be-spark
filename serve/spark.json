@@ -1,0 +1,5 @@
+{ "version": 2,
+  "models": [{ "alias": "qwen4", "model": "/models/Qwen4-35B-A3B-BE-Spark-Q4K-DFlash2.basalt", "gpu": "0",
+               "max-context": 262144, "kv": "int8", "vision": "off", "max-running": 8 }],
+  "engine": { "resident-experts": true, "drafter": "dflash2", "exp": "q80p_2048=1", "ple-io": "ram" },
+  "server": { "host": "127.0.0.1", "port": 8080 } }

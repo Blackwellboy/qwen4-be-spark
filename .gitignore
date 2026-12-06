@@ -1,0 +1,6 @@
+models/
+basalt/
+__pycache__/
+*.basalt
+*.safetensors
+*.gguf
