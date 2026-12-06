@@ -15,7 +15,7 @@ DFlash2 block drafter built in, and the settings a Spark needs.
 | Q4_K dense + DFlash2 (`...-Q4K-DFlash2.basalt`, 45.8 GB) | **165-186 tok/s** | **96-101** | 112-117 | 0.102 | 87.4% |
 | Q6_K dense + DFlash2 (`...-Q6K-DFlash2.basalt`, 46.2 GB) | 156-166 | 88-94 | 107-109 | 0.067 | 89.9% |
 
-\* Mean of 2 rounds in the 6 Dec dense-precision bench, where Q6_K gave 164 / 99 and old Q4_K 178 / 109 (paired: new pack 1.056x Q6_K, old Q4_K 1.074x).
+\* Recommended pack. Clean-build check 7 Dec (build.sh, 2 rounds, greedy): 176 code / 101 prose / 115 chat. Mean of 2 rounds in the 6 Dec dense-precision bench, where Q6_K gave 164 / 99 and old Q4_K 178 / 109 (paired: new pack 1.056x Q6_K, old Q4_K 1.074x).
 The GPTQ pack rounds the 30 DeltaNet layers to Q4_K and the 10 full-attention layers to Q5_K with GPTQ calibrated on our own model's answers: Q6_K's accuracy at almost Q4_K's speed. Needs patch 10.
 
 Routed experts are NVFP4 in all. Greedy, thinking off, 400-token answers, **a different prompt every request**. Ranges are
@@ -33,10 +33,10 @@ On a DGX Spark with CUDA 13.0:
 
 ```sh
 git clone <this repo> qwen4-be-spark && cd qwen4-be-spark
-./build.sh                                   # Basalt fb5945a32 + patches/0001-0009, sm_121
-hf download BlackwellBoy/Qwen4-35B-A3B-BE-Spark Qwen4-35B-A3B-BE-Spark-Q4K-DFlash2.basalt --local-dir models
+./build.sh                                   # Basalt fb5945a32 + patches/0001-0010, sm_121
+hf download BlackwellBoy/Qwen4-35B-A3B-BE-Spark Qwen4-35B-A3B-BE-Spark-GPTQ-Q4K-QSA5-DFlash2.basalt --local-dir models
 host/tune-host.sh                            # optional, recommended: vm.compaction_proactiveness=0
-serve/serve.sh models/Qwen4-35B-A3B-BE-Spark-Q4K-DFlash2.basalt 8080
+serve/serve.sh models/Qwen4-35B-A3B-BE-Spark-GPTQ-Q4K-QSA5-DFlash2.basalt 8080
 ```
 
 OpenAI-compatible API at `http://127.0.0.1:8080/v1`, model name `qwen4`. Thinking is on by default; turn it off per request
