@@ -32,7 +32,7 @@ Quality (Q6_K, greedy): GSM8K 196/200, MMLU 296/400, HumanEval 160/164. XSTest h
 On a DGX Spark with CUDA 13.0:
 
 ```sh
-git clone <this repo> qwen4-be-spark && cd qwen4-be-spark
+git clone https://github.com/Blackwellboy/qwen4-be-spark && cd qwen4-be-spark
 ./build.sh                                   # Basalt fb5945a32 + patches/0001-0010, sm_121
 hf download BlackwellBoy/Qwen4-35B-A3B-BE-Spark Qwen4-35B-A3B-BE-Spark-GPTQ-Q4K-QSA5-DFlash2.basalt --local-dir models
 host/tune-host.sh                            # optional, recommended: vm.compaction_proactiveness=0
