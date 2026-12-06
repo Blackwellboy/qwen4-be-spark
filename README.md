@@ -70,7 +70,7 @@ Basalt is MIT (`patches/LICENSE-basalt-MIT`).
 - **Many users:** `bench/users.py URL MODEL 1 8 16 64` sends N different prompts at once; total = all tokens / wall time from
   the first request to the last token (includes queueing and first-token wait), median of two repeats.
 - **Quality:** `quality/kl.sh` (KL and top-1 against the BF16 model on wikitext-2, 32 x 512 tokens; the BF16 reference is
-  computed with llama.cpp, so cross-engine rounding is included), plus GSM8K / MMLU / HumanEval / XSTest.
+  computed with llama.cpp, so cross-engine rounding is included), plus GSM8K and MMLU-Pro.
 - Single-prompt tests that repeat one prompt (like sparkDash) read higher: the same build scores 245 code there.
 
 ## Many users
@@ -80,7 +80,7 @@ with DFlash2 and an NVFP4 KV cache) or Hibana serving our NVFP4 weights is faste
 
 ## Limits
 
-- Not fully uncensored: it can still refuse or soften some answers. You are responsible for how you use it.
+- You are responsible for how you use it.
 - At about 30K tokens, greedy output with any drafter on (also in unmodified Basalt) can differ from no-drafter output after
   some hundred characters; short prompts match exactly.
 - Vision was off in our tests.
