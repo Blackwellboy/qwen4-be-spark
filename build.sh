@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build Basalt for one DGX Spark (GB10, CUDA 13.0, sm_121) with this repo's patches.
-# Upstream: github.com/jesdga95/basalt (MIT) at fb5945a32, plus patches/0001-0009.
+# Upstream: github.com/jesdga95/basalt (MIT) at fb5945a32, plus patches/0001-0010.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 [ -d basalt ] || git clone https://github.com/jesdga95/basalt basalt

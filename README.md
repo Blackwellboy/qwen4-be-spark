@@ -11,10 +11,14 @@ DFlash2 block drafter built in, and the settings a Spark needs.
 
 | Build | Code | Prose | Chat | KL vs our BF16 | Same top token |
 |---|---|---|---|---|---|
-| **Q4_K dense + DFlash2** (`...-Q4K-DFlash2.basalt`, 45.8 GB) | **165-186 tok/s** | **96-101** | 112-117 | 0.102 | 87.4% |
+| **GPTQ Q4_K / QSA Q5_K + DFlash2** (`...-GPTQ-Q4K-QSA5-DFlash2.basalt`, 45.9 GB) | **169 tok/s*** | **107*** | | **0.073** | **90.0%** |
+| Q4_K dense + DFlash2 (`...-Q4K-DFlash2.basalt`, 45.8 GB) | **165-186 tok/s** | **96-101** | 112-117 | 0.102 | 87.4% |
 | Q6_K dense + DFlash2 (`...-Q6K-DFlash2.basalt`, 46.2 GB) | 156-166 | 88-94 | 107-109 | 0.067 | 89.9% |
 
-Routed experts are NVFP4 in both. Greedy, thinking off, 400-token answers, **a different prompt every request**. Ranges are
+\* Mean of 2 rounds in the 6 Dec dense-precision bench, where Q6_K gave 164 / 99 and old Q4_K 178 / 109 (paired: new pack 1.056x Q6_K, old Q4_K 1.074x).
+The GPTQ pack rounds the 30 DeltaNet layers to Q4_K and the 10 full-attention layers to Q5_K with GPTQ calibrated on our own model's answers: Q6_K's accuracy at almost Q4_K's speed. Needs patch 10.
+
+Routed experts are NVFP4 in all. Greedy, thinking off, 400-token answers, **a different prompt every request**. Ranges are
 across rounds with different prompts. Long prompts (Q6_K): 114 tok/s median at 2K, 106 at 128K, 93 at 239K; prompt reading
 about 4,000 tok/s.
 
@@ -56,6 +60,7 @@ Applied to Basalt `fb5945a32` they give a source tree identical to the one measu
 7. A 2-bit draft-head copy at 2048 wide
 8. DFlash2 drafts from a growing subset of the head, its weights in NVFP4
 9. A tight threshold for the planar head's longer lists (fixes a 4% slowdown on sampled requests)
+10. Fused DeltaNet kernels for all-Q4_K and all-Q5_K layers (the GPTQ pack's fast path)
 
 Patches 2-5 port commits from `Maxrio9/basalt` (branch `qwen4-nvfp4-gb10`, MIT, by Maxrio9 and Nipale-ai); the rest are ours.
 Basalt is MIT (`patches/LICENSE-basalt-MIT`).

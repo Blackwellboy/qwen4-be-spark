@@ -1,0 +1,31 @@
+From 103275ad214d22fe9c791d1b744e2a77a5a555bf Mon Sep 17 00:00:00 2001
+From: Blackwellboy <76774064+Blackwellboy@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 20:56:42 +1100
+Subject: [PATCH] qwen4exp: GDN mid-chain kernels for Q4_K x3 and Q5_K x3
+ layers
+
+Instantiates the fused GDN mid-chain for all-Q4_K (12) and all-Q5_K (13)
+in_proj/out_proj triples, so dense-mixed packs (GPTQ Q4_K GDN, Q5_K QSA)
+keep the fast path. Used by the gptq-q4k-qsa5 pack.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/models/qwen4exp/kernels/mid_chain.cu | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/models/qwen4exp/kernels/mid_chain.cu b/src/models/qwen4exp/kernels/mid_chain.cu
+index 04060bef..36daae26 100644
+--- a/src/models/qwen4exp/kernels/mid_chain.cu
++++ b/src/models/qwen4exp/kernels/mid_chain.cu
+@@ -558,7 +558,7 @@ bool types_ok(const MidChainArgs& a) {
+ 
+ // One kernel per (window rows, projection types) for the projection type triples of the packs, and the generic one (the
+ // types picked at run time) for any other.
+-#define MID_TRIPLES X(14, 14, 14) X(23, 21, 12) X(8, 8, 8)
++#define MID_TRIPLES X(14, 14, 14) X(23, 21, 12) X(8, 8, 8) X(12, 12, 12) X(13, 13, 13)
+ template <int T>
+ MFn mid_pick_t(int q, int z, int o) {
+ #define X(a, b, c) if (q == a && z == b && o == c) return k_mid<T, a, b, c, false>;
+-- 
+2.43.0
+
