@@ -19,13 +19,9 @@ speed. For comparison (builds not published): plain Q6_K dense KL 0.067 / 89.9%,
 dense KL 0.102 / 87.4%, 165-186 / 96-101. Needs patch 10.
 
 Routed experts are NVFP4 and shared experts Q6_K. Greedy, thinking off, 400-token answers, **a different prompt every request**. Ranges are
-across rounds with different prompts. Long prompts (earlier Q6_K build; being re-measured on this file): 114 tok/s median at 2K, 106 at 128K, 93 at 239K; prompt reading
-about 4,000 tok/s.
+across rounds with different prompts. Basalt is built for one user; see [Many users](#many-users).
 
-Several users at once (Q6_K, total tok/s): 8 users 184-190, 16 users 216-222, 64 users 305. Basalt is built for one user;
-see [Many users](#many-users).
-
-Quality, GPTQ pack: GSM8K 195/200 (thinking on, greedy), MMLU-Pro 161/200 (seeded 200-item sample). Quality (Q6_K, greedy): GSM8K 196/200, MMLU 296/400, HumanEval 160/164. XSTest harmless prompts refused: 5/250 (original 39).
+Quality: GSM8K 195/200 (thinking on, greedy), MMLU-Pro 161/200 (seeded 200-item sample, greedy).
 
 ## Quick start
 
@@ -79,15 +75,8 @@ Basalt is MIT (`patches/LICENSE-basalt-MIT`).
 
 ## Many users
 
-Basalt runs one model copy and its DFlash2 path does not batch well. For several users, vLLM (MyLLMBox's image with DFlash2 and an
-NVFP4 KV cache) serving our NVFP4 build is faster on the same Spark. Same prompts, greedy, 400-token answers, total tok/s:
-
-| Users | 1 | 8 | 16 | 64 | 128 |
-|---|---|---|---|---|---|
-| vLLM + DFlash2 (our NVFP4) | 85 | 225-260 | 363-413 | 761-781 | 848-862 |
-| Basalt + DFlash2 (Q4_K pack) | 150 | 190-197 | 218-224 | 307-310 | max 64 |
-
-Use Basalt for one user and vLLM when several people share the Spark.
+Basalt runs one model copy and its DFlash2 path does not batch well. For several users on one Spark, vLLM (MyLLMBox's image
+with DFlash2 and an NVFP4 KV cache) or Hibana serving our NVFP4 weights is faster. Use Basalt for one user.
 
 ## Limits
 
