@@ -39,9 +39,8 @@ OpenAI-compatible API at `http://127.0.0.1:8080/v1`, model name `qwen4`. Thinkin
 with `"chat_template_kwargs": {"enable_thinking": false}`.
 
 Settings (`serve/spark.json`): `drafter: dflash2`, `exp: q80p_2048=1` (planar 2048-wide head), `ple-io: ram` (n-gram table
-in RAM, 2-3% faster, ~20 GB RAM), int8 KV, 262,144 context, and **`max-running: 8`, which a Spark needs**: without it Basalt
-sizes a KV pool for 64 conversations at full context (~195 GiB) on a 128 GB machine and runs out of memory after a few long
-prompts.
+in RAM, 2-3% faster, ~20 GB RAM), int8 KV, 262,144 context, and `max-running: 8`. **Tuned for one Spark (TP1):** `max-running: 8` sizes the KV cache to fit
+the Spark's 128 GB with full 262K context (Basalt's default is sized for bigger machines).
 
 ## What the patches do
 
@@ -78,12 +77,11 @@ Basalt is MIT (`patches/LICENSE-basalt-MIT`).
 Basalt runs one model copy and its DFlash2 path does not batch well. For several users on one Spark, vLLM (MyLLMBox's image
 with DFlash2 and an NVFP4 KV cache) or Hibana serving our NVFP4 weights is faster. Use Basalt for one user.
 
-## Limits
+## Notes
 
-- You are responsible for how you use it.
 - At about 30K tokens, greedy output with any drafter on (also in unmodified Basalt) can differ from no-drafter output after
   some hundred characters; short prompts match exactly.
-- Vision was off in our tests.
+- Text only (vision off in our tests).
 
 ## Credits
 
