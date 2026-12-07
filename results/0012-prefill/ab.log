@@ -1,0 +1,90 @@
+2026-12-07 18:05:17 temp 50 C (before R r1)
+2026-12-07 18:05:33 up R (r1) after 16 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-R-r1.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-R-r1.json
+2026-12-07 18:08:55 temp 64 C (R r1 pf)
+{'name': 'R-r1', 'k': 13, 'prompt_tokens': 29370, 'ttft_s': 6.94, 'prefill_tok_s': 4235}
+{'name': 'R-r1', 'k': 13, 'prompt_tokens': 31871, 'ttft_s': 7.44, 'prefill_tok_s': 4282}
+{'name': 'R-r1', 'k': 52, 'prompt_tokens': 118703, 'ttft_s': 29.34, 'prefill_tok_s': 4046}
+{'name': 'R-r1', 'k': 52, 'prompt_tokens': 120718, 'ttft_s': 30.73, 'prefill_tok_s': 3929}
+2026-12-07 18:10:10 temp 60 C (R r1 oneuser)
+2026-12-07 18:11:27 arm R round 1 done
+2026-12-07 18:11:27 temp 59 C (before P r1)
+2026-12-07 18:11:50 up P (r1) after 16 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-P-r1.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-P-r1.json
+2026-12-07 18:15:11 temp 64 C (P r1 pf)
+{'name': 'P-r1', 'k': 13, 'prompt_tokens': 31360, 'ttft_s': 7.33, 'prefill_tok_s': 4279}
+{'name': 'P-r1', 'k': 13, 'prompt_tokens': 28359, 'ttft_s': 6.66, 'prefill_tok_s': 4261}
+{'name': 'P-r1', 'k': 52, 'prompt_tokens': 124708, 'ttft_s': 30.75, 'prefill_tok_s': 4056}
+{'name': 'P-r1', 'k': 52, 'prompt_tokens': 126688, 'ttft_s': 31.42, 'prefill_tok_s': 4032}
+2026-12-07 18:16:28 temp 61 C (P r1 oneuser)
+2026-12-07 18:17:46 arm P round 1 done
+2026-12-07 18:17:46 temp 63 C (before P r2)
+2026-12-07 18:18:10 up P (r2) after 16 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-P-r2.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-P-r2.json
+2026-12-07 18:21:32 temp 64 C (P r2 pf)
+{'name': 'P-r2', 'k': 13, 'prompt_tokens': 29876, 'ttft_s': 7.09, 'prefill_tok_s': 4216}
+{'name': 'P-r2', 'k': 13, 'prompt_tokens': 30383, 'ttft_s': 7.14, 'prefill_tok_s': 4258}
+{'name': 'P-r2', 'k': 52, 'prompt_tokens': 124687, 'ttft_s': 30.76, 'prefill_tok_s': 4054}
+{'name': 'P-r2', 'k': 52, 'prompt_tokens': 122696, 'ttft_s': 30.3, 'prefill_tok_s': 4050}
+2026-12-07 18:22:48 temp 61 C (P r2 oneuser)
+2026-12-07 18:24:06 arm P round 2 done
+2026-12-07 18:24:06 temp 60 C (before R r2)
+2026-12-07 18:24:27 up R (r2) after 14 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-R-r2.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-R-r2.json
+2026-12-07 18:27:50 temp 65 C (R r2 pf)
+{'name': 'R-r2', 'k': 13, 'prompt_tokens': 31365, 'ttft_s': 7.34, 'prefill_tok_s': 4276}
+{'name': 'R-r2', 'k': 13, 'prompt_tokens': 29370, 'ttft_s': 6.9, 'prefill_tok_s': 4254}
+{'name': 'R-r2', 'k': 52, 'prompt_tokens': 120698, 'ttft_s': 29.68, 'prefill_tok_s': 4066}
+{'name': 'R-r2', 'k': 52, 'prompt_tokens': 118705, 'ttft_s': 29.18, 'prefill_tok_s': 4068}
+2026-12-07 18:29:04 temp 61 C (R r2 oneuser)
+2026-12-07 18:30:21 arm R round 2 done
+2026-12-07 18:30:21 temp 60 C (before R r3)
+2026-12-07 18:30:44 up R (r3) after 16 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-R-r3.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-R-r3.json
+2026-12-07 18:34:06 temp 64 C (R r3 pf)
+{'name': 'R-r3', 'k': 13, 'prompt_tokens': 28867, 'ttft_s': 6.76, 'prefill_tok_s': 4273}
+{'name': 'R-r3', 'k': 13, 'prompt_tokens': 27853, 'ttft_s': 6.52, 'prefill_tok_s': 4271}
+{'name': 'R-r3', 'k': 52, 'prompt_tokens': 122721, 'ttft_s': 30.09, 'prefill_tok_s': 4079}
+{'name': 'R-r3', 'k': 52, 'prompt_tokens': 130708, 'ttft_s': 32.49, 'prefill_tok_s': 4023}
+2026-12-07 18:35:23 temp 69 C (R r3 oneuser)
+2026-12-07 18:36:39 arm R round 3 done
+2026-12-07 18:36:39 temp 63 C (before P r3)
+2026-12-07 18:37:02 up P (r3) after 15 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-P-r3.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-P-r3.json
+2026-12-07 18:40:24 temp 64 C (P r3 pf)
+{'name': 'P-r3', 'k': 13, 'prompt_tokens': 28863, 'ttft_s': 6.8, 'prefill_tok_s': 4242}
+{'name': 'P-r3', 'k': 13, 'prompt_tokens': 29869, 'ttft_s': 7.03, 'prefill_tok_s': 4246}
+{'name': 'P-r3', 'k': 52, 'prompt_tokens': 118675, 'ttft_s': 29.41, 'prefill_tok_s': 4035}
+{'name': 'P-r3', 'k': 52, 'prompt_tokens': 124736, 'ttft_s': 30.72, 'prefill_tok_s': 4061}
+2026-12-07 18:41:39 temp 65 C (P r3 oneuser)
+2026-12-07 18:42:57 arm P round 3 done
+2026-12-07 18:42:57 temp 63 C (before P r4)
+2026-12-07 18:43:21 up P (r4) after 16 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-P-r4.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-P-r4.json
+2026-12-07 18:46:43 temp 64 C (P r4 pf)
+{'name': 'P-r4', 'k': 13, 'prompt_tokens': 31370, 'ttft_s': 7.27, 'prefill_tok_s': 4313}
+{'name': 'P-r4', 'k': 13, 'prompt_tokens': 28867, 'ttft_s': 6.79, 'prefill_tok_s': 4248}
+{'name': 'P-r4', 'k': 52, 'prompt_tokens': 118726, 'ttft_s': 29.24, 'prefill_tok_s': 4060}
+{'name': 'P-r4', 'k': 52, 'prompt_tokens': 126685, 'ttft_s': 31.15, 'prefill_tok_s': 4067}
+2026-12-07 18:47:59 temp 69 C (P r4 oneuser)
+2026-12-07 18:49:18 arm P round 4 done
+2026-12-07 18:49:18 temp 63 C (before R r4)
+2026-12-07 18:49:41 up R (r4) after 16 s
+saved 22 answers to /home/headchef/pf12/ab-2/text-R-r4.json
+saved 6 answers to /home/headchef/pf12/ab-2/long-R-r4.json
+2026-12-07 18:53:03 temp 64 C (R r4 pf)
+{'name': 'R-r4', 'k': 13, 'prompt_tokens': 29867, 'ttft_s': 7.03, 'prefill_tok_s': 4249}
+{'name': 'R-r4', 'k': 13, 'prompt_tokens': 29875, 'ttft_s': 7.02, 'prefill_tok_s': 4256}
+{'name': 'R-r4', 'k': 52, 'prompt_tokens': 124709, 'ttft_s': 30.62, 'prefill_tok_s': 4072}
+{'name': 'R-r4', 'k': 52, 'prompt_tokens': 120688, 'ttft_s': 29.76, 'prefill_tok_s': 4055}
+2026-12-07 18:54:19 temp 66 C (R r4 oneuser)
+2026-12-07 18:55:37 arm R round 4 done
+2026-12-07 18:55:45 temp 57 C (end)
+2026-12-07 18:55:45 AB_DONE

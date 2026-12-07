@@ -1,0 +1,483 @@
+From bc26739f35a766e9d8a52200cde51840464fe6ea Mon Sep 17 00:00:00 2001
+From: Blackwellboy <76774064+Blackwellboy@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 17:54:53 +1100
+Subject: [PATCH] qwen4exp prefill: the MoE combine summed inside the next
+ hyper-connection write
+
+moe_combine wrote bo (T x N FP32) and gr_write_norm_rs read it back right
+after. moe_write_norm_rs takes the combine's inputs instead (Dm, the slots,
+the router weights, the shared expert's rows and gate). One block per token
+sums bo[t, :] once in registers, element for element as moe_combine_kernel
+does, then runs gr_write_norm_rs_kernel's row for each of the four streams
+with the same thread mapping and block_sum. R, the row scales and the BF16
+image are the same bits: prefill_moe_write_test checks them bitwise at
+T = 1 to 30,720 for 8 and 10 picks.
+
+The fused write puts its row scales and BF16 image past the MoE set's last
+input (sg) in the shared region (m.xn16_alt, m.grs_alt). The default xn16
+and grs sit over Dm, so a block would overwrite expert rows that other
+tokens still read (the bug upstream fixed in 97c10413a after 8d0062afc).
+The region does not grow, so the chunk width does not change; where there
+is no room, the combine stays unfused. The next half's GEMMs read whichever
+image was written last. Where the write is not fused with a read (before
+the PLE block, under a control vector, a stage's last layer) the old
+moe_combine + gr_write path runs. BASALT_P12_COMBINE=0 turns it off.
+
+Same idea as upstream 8d0062afc + 97c10413a, redone for fb5945a32's FP32
+streams. Lossless: greedy text identical to the release build.
+---
+ CMakeLists.txt                                |   4 +
+ .../models/qwen4exp/prefill/kernels.hpp       |   5 +
+ src/models/qwen4exp/prefill/combine.cpp       |   1 +
+ src/models/qwen4exp/prefill/kernels.cu        |   7 +
+ src/models/qwen4exp/prefill/kernels_body.inc  |  70 +++++++++
+ src/models/qwen4exp/prefill/layer.cpp         |  48 +++++--
+ src/models/qwen4exp/prefill/layout.cpp        |  12 ++
+ src/models/qwen4exp/prefill/run.hpp           |   3 +
+ src/models/qwen4exp/prefill/state.hpp         |   5 +
+ .../prefill/prefill_moe_write_test.cpp        | 135 ++++++++++++++++++
+ 10 files changed, 278 insertions(+), 12 deletions(-)
+ create mode 100644 tests/models/qwen4exp/prefill/prefill_moe_write_test.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 05c0281e..d87952fe 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2430,6 +2430,10 @@ if(BUILD_TESTING)
+   target_link_libraries(prefill_hc_up_mix_test PRIVATE model_qwen4exp_prefill model_qwen4exp_kernels ${_gpu_runtime_target})
+   basalt_gpu_test(NAME prefill_hc_up_mix_test COMMAND prefill_hc_up_mix_test --no-bench)
+   set_tests_properties(prefill_hc_up_mix_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
++  add_executable(prefill_moe_write_test tests/models/qwen4exp/prefill/prefill_moe_write_test.cpp)
++  target_link_libraries(prefill_moe_write_test PRIVATE model_qwen4exp_prefill model_qwen4exp_kernels ${_gpu_runtime_target})
++  basalt_gpu_test(NAME prefill_moe_write_test COMMAND prefill_moe_write_test --no-bench)
++  set_tests_properties(prefill_moe_write_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+   # the TMA dense W4A4 product against a double reference, rows bitwise at any chunk length; --bench for TFLOP/s
+   add_executable(fp4_dense_tma_test tests/kernels/fp4_dense_tma_test.cpp)
+   target_link_libraries(fp4_dense_tma_test PRIVATE prefill_fp4 kernels ${_gpu_runtime_target})
+diff --git a/include/basalt/models/qwen4exp/prefill/kernels.hpp b/include/basalt/models/qwen4exp/prefill/kernels.hpp
+index b4abde6e..7fa8fa2b 100644
+--- a/include/basalt/models/qwen4exp/prefill/kernels.hpp
++++ b/include/basalt/models/qwen4exp/prefill/kernels.hpp
+@@ -36,6 +36,11 @@ bool gr_up_mix(const uint16_t* lo16, const uint16_t* w_up, const float* R, const
+ /// the two calls, without reading R back.
+ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
+                       float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo = nullptr);
++/// 0012: moe_combine (bo of the k picks and the shared expert), then gr_write_norm_rs with that bo - the same bits as
++/// the two calls, without writing bo or reading it back.  false: no kernel for this pick count (nothing ran).
++bool moe_write_norm_rs(float* R, const float* Dm, const int32_t* slot, const float* wk, const float* shared,
++                       const float* sg, int64_t k, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
++                       float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo = nullptr);
+ /// lo16[t, k] = bf16(silu(lo[t, k] / hc))
+ void gr_silu(const float* lo, uint16_t* lo16, int64_t T, void* stream, uint16_t* lo16_lo = nullptr);
+ /// mixed[t, d] = mean_c xn[t, c, d] * sigmoid(gated[t, c, d]); FP32, BF16 and FP16 (either image may be null).
+diff --git a/src/models/qwen4exp/prefill/combine.cpp b/src/models/qwen4exp/prefill/combine.cpp
+index 7e5c45a7..3eefe65f 100644
+--- a/src/models/qwen4exp/prefill/combine.cpp
++++ b/src/models/qwen4exp/prefill/combine.cpp
+@@ -26,6 +26,7 @@ bool Prefill::Run::Chunk::Experts::finish() {
+     }
+     if (peer_now && !ppc->share->join(m.cs, err)) return false;   // multi-GPU: the peer's rows are in Dm
+     if (!(l == 0 && ple_on)) copy_ahead(l + 1);   // layer 1's upload of its PLE rows goes first
++    if (chunk.defer_combine) return true;   // 0012: folded into the half's write (layer.cpp)
+     moe_combine(m.Dm, m.slot_dev, m.w, m.shared, m.sg, m.bo, T, K, m.cs);
+     return true;
+ }
+diff --git a/src/models/qwen4exp/prefill/kernels.cu b/src/models/qwen4exp/prefill/kernels.cu
+index 36d3109c..86908822 100644
+--- a/src/models/qwen4exp/prefill/kernels.cu
++++ b/src/models/qwen4exp/prefill/kernels.cu
+@@ -106,6 +106,13 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
+         default: prefill_flash::gr_write_norm_rs(R, bo, inj, inj_ld, w_norm_next, eps, rs, xn16, T, stream, xn16_lo);
+     }
+ }
++bool moe_write_norm_rs(float* R, const float* Dm, const int32_t* slot, const float* wk, const float* shared, const float* sg, int64_t k, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps, float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo) {
++    switch (shape_index()) {
++        case kMoeShape: return prefill_moe::moe_write_norm_rs(R, Dm, slot, wk, shared, sg, k, inj, inj_ld, w_norm_next, eps, rs, xn16, T, stream, xn16_lo);
++        case kA3bShape: return prefill_a3b::moe_write_norm_rs(R, Dm, slot, wk, shared, sg, k, inj, inj_ld, w_norm_next, eps, rs, xn16, T, stream, xn16_lo);
++        default: return prefill_flash::moe_write_norm_rs(R, Dm, slot, wk, shared, sg, k, inj, inj_ld, w_norm_next, eps, rs, xn16, T, stream, xn16_lo);
++    }
++}
+ void gr_silu(const float* lo, uint16_t* lo16, int64_t T, void* stream, uint16_t* lo16_lo) {
+     switch (shape_index()) {
+         case kMoeShape: prefill_moe::gr_silu(lo, lo16, T, stream, lo16_lo); break;
+diff --git a/src/models/qwen4exp/prefill/kernels_body.inc b/src/models/qwen4exp/prefill/kernels_body.inc
+index 0afbed65..d13f847e 100644
+--- a/src/models/qwen4exp/prefill/kernels_body.inc
++++ b/src/models/qwen4exp/prefill/kernels_body.inc
+@@ -434,6 +434,65 @@ __global__ void moe_combine_kernel(const float* __restrict__ Dm, const int32_t*
+     for (int k = 0; k < KT; ++k) s = fmaf(w[t * KT + k], Dm[(int64_t) slot[t * KT + k] * N + d], s);
+     bo[i] = s + shared[i] * sigm(sg[t]);
+ }
++// 0012: moe_combine_kernel's bo row and gr_write_norm_rs_kernel in one pass - the MoE half's write with the combine
++// folded in, so bo is neither written nor read back.  A block takes one token: it sums bo[t, :] once (as
++// moe_combine_kernel does, element for element), then runs gr_write_norm_rs_kernel's row for each of the four streams
++// with that kernel's thread-to-element mapping (256 threads, stride 256) and block_sum, so R, rs and the BF16 image
++// are the same bits as the two kernels'.
++template <int KT>
++__global__ void __launch_bounds__(256) moe_write_norm_rs_kernel(
++    float* __restrict__ R, const float* __restrict__ Dm, const int32_t* __restrict__ slot, const float* __restrict__ wk,
++    const float* __restrict__ shared, const float* __restrict__ sg, const float* __restrict__ inj, int64_t inj_ld,
++    const float* __restrict__ w, float eps, float* __restrict__ rs_out, uint16_t* __restrict__ xn16,
++    uint16_t* __restrict__ xn16_lo) {
++    constexpr int PER = (N + 255) / 256;
++    __shared__ float sh[32];
++    __shared__ int32_t s_slot[KT];
++    __shared__ float s_w[KT];
++    const int64_t t = blockIdx.x;
++    if (threadIdx.x < KT) {
++        s_slot[threadIdx.x] = slot[t * KT + threadIdx.x];
++        s_w[threadIdx.x] = wk[t * KT + threadIdx.x];
++    }
++    __syncthreads();
++    const float sgt = sigm(sg[t]);
++    float b[PER];
++    int k = 0;
++#pragma unroll
++    for (int d = threadIdx.x; d < N; d += 256, ++k) {
++        float s = 0.0f;
++#pragma unroll
++        for (int j = 0; j < KT; ++j) s = fmaf(s_w[j], Dm[(int64_t) s_slot[j] * N + d], s);
++        b[k] = s + shared[t * N + d] * sgt;
++    }
++#pragma unroll 1
++    for (int c = 0; c < HC; ++c) {
++        const int64_t row = t * HC + c;
++        float* r = R + row * N;
++        const float sc = 2.0f * sigm(inj[t * inj_ld + c] / (float) HC);
++        float v[PER];
++        float ss = 0.0f;
++        k = 0;
++#pragma unroll
++        for (int d = threadIdx.x; d < N; d += 256, ++k) {
++            const float x = fmaf(b[k], sc, r[d]);
++            r[d] = x;
++            v[k] = x;
++            ss += x * x;
++        }
++        const float rs = rsqrtf(block_sum(ss, sh) / (float) N + eps);
++        if (threadIdx.x == 0) rs_out[row] = rs;
++        k = 0;
++#pragma unroll
++        for (int d = threadIdx.x; d < N; d += 256, ++k) {
++            const float x = v[k] * rs * w[c * N + d];
++            const uint16_t h = bf(x);
++            xn16[row * N + d] = h;
++            if (xn16_lo) xn16_lo[row * N + d] = bf_lo(x, h);
++        }
++        __syncthreads();   // block_sum's sh[0] is read by every thread before the next row's reduction writes it
++    }
++}
+ // moe_combine_kernel for a pick count it is not built for
+ __global__ void moe_combine_dyn_kernel(const float* __restrict__ Dm, const int32_t* __restrict__ slot,
+                                        const float* __restrict__ w, const float* __restrict__ shared,
+@@ -618,6 +677,17 @@ void gr_write_norm_rs(float* R, const float* bo, const float* inj, int64_t inj_l
+                                                                                       rs, xn16, xn16_lo);
+     check("gr_write_norm_rs");
+ }
++bool moe_write_norm_rs(float* R, const float* Dm, const int32_t* slot, const float* wk, const float* shared,
++                       const float* sg, int64_t k, const float* inj, int64_t inj_ld, const float* w_norm_next, float eps,
++                       float* rs, uint16_t* xn16, int64_t T, void* stream, uint16_t* xn16_lo) {
++    switch (k) {
++        case 10: moe_write_norm_rs_kernel<10><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(R, Dm, slot, wk, shared, sg, inj, inj_ld, w_norm_next, eps, rs, xn16, xn16_lo); break;
++        case 8: moe_write_norm_rs_kernel<8><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(R, Dm, slot, wk, shared, sg, inj, inj_ld, w_norm_next, eps, rs, xn16, xn16_lo); break;
++        default: return false;
++    }
++    check("moe_write_norm_rs");
++    return true;
++}
+ void gr_silu(const float* lo, uint16_t* lo16, int64_t T, void* stream, uint16_t* lo16_lo) {
+     gr_silu_kernel<<<blocks_for(T * LR), 256, 0, (cudaStream_t) stream>>>(lo, lo16, lo16_lo, T * LR);
+     check("gr_silu");
+diff --git a/src/models/qwen4exp/prefill/layer.cpp b/src/models/qwen4exp/prefill/layer.cpp
+index 893aaf9f..caf27d9c 100644
+--- a/src/models/qwen4exp/prefill/layer.cpp
++++ b/src/models/qwen4exp/prefill/layer.cpp
+@@ -6,11 +6,19 @@
+ #include "basalt/models/qwen4exp/kernels/cvec.hpp"
+ #include "basalt/models/qwen4exp/prefill/kernels.hpp"
+ #include <algorithm>
++#include <cstdlib>
+ #include <string>
+ 
+ namespace basalt::prefill {
+ using namespace detail;
+ 
++namespace {
++bool p12_combine_on() {
++    static const bool on = [] { const char* e = std::getenv("BASALT_P12_COMBINE"); return !(e && e[0] == '0'); }();
++    return on;
++}
++}  // namespace
++
+ bool Prefill::Run::Chunk::layer(int64_t l) {
+     core::progress_beat();   // the serve watchdog: a prompt chunk of 8192 tokens is still moving
+     if (owner.on_layer && LB == 0 && owner.next_ == nullptr) owner.on_layer(l, g.n_layers, T, p0);
+@@ -28,9 +36,12 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
+         const core::WeightRef *wn = need(v, sn.c_str(), err), *wd = need(v, sd.c_str(), err),
+                               *wu = need(v, su.c_str(), err), *wi = need(v, si.c_str(), err);
+         if (!wn || !wd || !wu || !wi) return false;
+-        if (!normed) gr_norm_rs(m.R, (const float*) wn->data, EPS, m.grs, m.xn16, T, m.cs);
++        if (!normed) {
++            gr_norm_rs(m.R, (const float*) wn->data, EPS, m.grs, m.xn16, T, m.cs);
++            xn_cur = m.xn16; grs_cur = m.grs;
++        }
+         normed = false;
+-        if (!bf16_proj(m.gemm, wd, m.xn16, m.lo, T, sd, err)) return false;
++        if (!bf16_proj(m.gemm, wd, xn_cur, m.lo, T, sd, err)) return false;
+         gr_silu(m.lo, m.lo16, T, m.cs);
+         if (wu->kind != core::WeightKind::Bf16InF32 || !wu->data || wu->ne1 != D || wu->ne0 != LR) {
+             err = "prefill: " + su + " is not a resident BF16 tensor of the hc shape";
+@@ -41,7 +52,7 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
+         int tap = -1;
+         for (size_t k = 0; half == 0 && k < owner.df_layers_.size() && owner.df_taps_ != nullptr; ++k)
+             if (owner.df_layers_[k] + 1 == l) tap = (int) k;
+-        up_mix(m.gemm, (const uint16_t*) wu->data, m.lo16, m.gated, m.R, m.grs, (const float*) wn->data,
++        up_mix(m.gemm, (const uint16_t*) wu->data, m.lo16, m.gated, m.R, grs_cur, (const float*) wn->data,
+                half == 0 && tap < 0 ? nullptr : m.mixed, m.mixed_bf, m.mixed_h, T, m.cs);
+         if (tap >= 0) {   // the chunk's last rows
+             const int64_t nt = owner.dflash2_tap_rows(T);
+@@ -49,15 +60,8 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
+                               m.mixed + (size_t) (T - nt) * N, (size_t) N * sizeof(float), (size_t) N * sizeof(float),
+                               (size_t) nt, cudaMemcpyDeviceToDevice, m.cs);
+         }
+-        if (!bf16_proj(m.gemm, wi, m.xn16, m.inj, T, si, err)) return false;
++        if (!bf16_proj(m.gemm, wi, xn_cur, m.inj, T, si, err)) return false;
+ 
+-        if (half == 0 && !core::is_qsa_layer(g, l)) {
+-            if (!gdn(v)) return false;
+-        } else if (half == 0) {
+-            if (!qsa(v)) return false;
+-        } else {
+-            if (!moe(l, v)) return false;
+-        }
+         // ---- the hyper-connection write of this half; fused with the next half's norm when nothing else
+         // touches R in between (not the stage's last half, not before the PLE block of layer 1, not under a
+         // control vector)
+@@ -70,9 +74,29 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
+             wnn = need(vn, half == 0 ? "hc_ffn_norm.weight" : "hc_attn_norm.weight", err);
+             if (!wnn) return false;
+         }
+-        if (wnn) {
++        // 0012: an MoE half with a fused write takes the expert combine into that write (BASALT_P12_COMBINE=0: off)
++        defer_combine = half == 1 && wnn != nullptr && !g.dense() && (K == 8 || K == 10) && m.xn16_alt != nullptr && p12_combine_on();
++        if (half == 0 && !core::is_qsa_layer(g, l)) {
++            if (!gdn(v)) return false;
++        } else if (half == 0) {
++            if (!qsa(v)) return false;
++        } else {
++            const bool ok = moe(l, v);
++            if (!ok) { defer_combine = false; return false; }
++        }
++        if (defer_combine) {
++            defer_combine = false;
++            if (!moe_write_norm_rs(m.R, m.Dm, m.slot_dev, m.w, m.shared, m.sg, K, m.inj, HC, (const float*) wnn->data,
++                                   EPS, m.grs_alt, m.xn16_alt, T, m.cs)) {
++                err = "prefill: moe_write_norm_rs has no kernel for this pick count";
++                return false;
++            }
++            normed = true;
++            xn_cur = m.xn16_alt; grs_cur = m.grs_alt;
++        } else if (wnn) {
+             gr_write_norm_rs(m.R, m.bo, m.inj, HC, (const float*) wnn->data, EPS, m.grs, m.xn16, T, m.cs);
+             normed = true;
++            xn_cur = m.xn16; grs_cur = m.grs;
+         } else {
+             gr_write(m.R, m.bo, m.inj, HC, T, m.cs);
+         }
+diff --git a/src/models/qwen4exp/prefill/layout.cpp b/src/models/qwen4exp/prefill/layout.cpp
+index 6d4263d7..b4bf740c 100644
+--- a/src/models/qwen4exp/prefill/layout.cpp
++++ b/src/models/qwen4exp/prefill/layout.cpp
+@@ -334,6 +334,18 @@ bool Prefill::carve(size_t T, void* alloc) {
+         m.Dm = c.take<float>(T * K * N, ok);
+         m.sgate = c.take<float>(T * SFF, ok); m.sup = c.take<float>(T * SFF, ok); m.sh_h = c.take<uint16_t>(T * SFF, ok);
+         m.shared = c.take<float>(T * N, ok); m.sg = c.take<float>(T, ok);
++        {   // 0012: the fused MoE write's outputs, past every input it reads (see state.hpp); the region does not grow
++            m.xn16_alt = nullptr;
++            m.grs_alt = nullptr;
++            if (base != nullptr && c.used < region) {   // (an Alloc with no base would allocate: never here)
++                Alloc x;
++                x.base = base + c.used; x.cap = region - c.used; x.owned = &m.owned;
++                bool fit = true;
++                uint16_t* xa = x.take<uint16_t>(T * D, fit);
++                float* ga = x.take<float>(T * HC, fit);
++                if (fit) { m.xn16_alt = xa; m.grs_alt = ga; }
++            }
++        }
+         if (mp.any) {
+             m.Xq = c.take<uint8_t>(mb.xq, ok);
+             m.H = c.take<float>(mb.h, ok);
+diff --git a/src/models/qwen4exp/prefill/run.hpp b/src/models/qwen4exp/prefill/run.hpp
+index 49d68d57..41459cf8 100644
+--- a/src/models/qwen4exp/prefill/run.hpp
++++ b/src/models/qwen4exp/prefill/run.hpp
+@@ -125,6 +125,9 @@ struct Prefill::Run::Chunk {
+     const int64_t T, p0;
+     bool ple_pending = ple_on;
+     int64_t qsa_index = 0, gdn_index = 0;
++    bool defer_combine = false;   // 0012: the MoE combine is left to this half's write (moe_write_norm_rs)
++    uint16_t* xn_cur = nullptr;   // 0012: the normed rows' image the next hc read uses (m.xn16, or m.xn16_alt)
++    float* grs_cur = nullptr;     //       and their row scales (m.grs, or m.grs_alt)
+     // this chunk's stream - every non-resident expert of every layer, layer by layer in id order (entry
+     // k lands in ring slot k % ring); a copy is issued once the entry `ring` before it is consumed (its slot's
+     // `used` event recorded), so the copy stream never waits on an event that is not queued yet
+diff --git a/src/models/qwen4exp/prefill/state.hpp b/src/models/qwen4exp/prefill/state.hpp
+index 0f0c8caa..52f297d3 100644
+--- a/src/models/qwen4exp/prefill/state.hpp
++++ b/src/models/qwen4exp/prefill/state.hpp
+@@ -40,6 +40,11 @@ struct Prefill::Impl {
+     float *emb = nullptr, *R = nullptr, *xn = nullptr, *lo = nullptr, *gated = nullptr, *inj = nullptr;
+     float* grs = nullptr;                    // the hyper-connection read's row scales (T x 4)
+     uint16_t *xn16 = nullptr, *lo16 = nullptr;
++    // 0012: where moe_write_norm_rs puts the row scales and the normed rows' BF16 image - past the MoE set's last
++    // input (sg) in the shared region, so its writes never land on the Dm/shared/router rows other tokens still read
++    // (xn16 and grs sit over Dm).  null: the region has no room there at this chunk width; the combine stays unfused.
++    float* grs_alt = nullptr;
++    uint16_t* xn16_alt = nullptr;
+     float* mixed = nullptr;
+     uint16_t *mixed_bf = nullptr, *mixed_h = nullptr;
+     float* bo = nullptr;
+diff --git a/tests/models/qwen4exp/prefill/prefill_moe_write_test.cpp b/tests/models/qwen4exp/prefill/prefill_moe_write_test.cpp
+new file mode 100644
+index 00000000..b338c87c
+--- /dev/null
++++ b/tests/models/qwen4exp/prefill/prefill_moe_write_test.cpp
+@@ -0,0 +1,135 @@
++// tests/models/qwen4exp/prefill/prefill_moe_write_test.cpp - 0012: moe_write_norm_rs (the expert combine folded into
++// the MoE half's hyper-connection write) against the two calls it replaces (moe_combine, then gr_write_norm_rs), on
++// the A3B shape (GPU, synthetic, no model):
++//
++//   1. R, rs and the BF16 image bitwise equal at several chunk widths, pick counts 8 and 10;
++//   2. unless --no-bench: ms per call of both paths at one long-prompt chunk.
++//
++//     build/prefill_moe_write_test [--no-bench]
++#include "basalt/models/qwen4exp/prefill/kernels.hpp"
++#include "basalt/models/qwen4exp/shape.hpp"
++
++#include <cuda_runtime.h>
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <numeric>
++#include <random>
++#include <string>
++#include <vector>
++
++namespace P = basalt::prefill;
++namespace Q = basalt::models::qwen4exp;
++
++int main(int argc, char** argv) {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    const bool bench = !(argc > 1 && std::string(argv[1]) == "--no-bench");
++    int ndev = 0;
++    if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) { std::printf("no CUDA device: skipped\n"); return 77; }
++    Q::active_shape_index_ref() = Q::kA3bShape;
++    const int N = Q::kA3b.embd, HC = 4, D = N * HC;
++    const int64_t TM = 30720;
++    int fails = 0;
++    std::mt19937 rng(12);
++    std::normal_distribution<float> nd(0.f, 1.f);
++    for (int KT : {8, 10}) {
++        const int64_t rows = TM * KT;
++        std::vector<float> Dm((size_t) rows * N), sh((size_t) TM * N), sg(TM), wk((size_t) TM * KT), inj((size_t) TM * HC),
++            R((size_t) TM * D), wn(D);
++        for (auto& x : Dm) x = nd(rng) * 0.3f;
++        for (auto& x : sh) x = nd(rng) * 0.2f;
++        for (auto& x : sg) x = nd(rng);
++        for (auto& x : wk) x = std::fabs(nd(rng)) * 0.2f;
++        for (auto& x : inj) x = nd(rng) * 2.f;
++        for (auto& x : R) x = nd(rng) * 0.7f;
++        for (auto& x : wn) x = 1.0f + 0.3f * nd(rng);
++        std::vector<int32_t> slot((size_t) TM * KT);   // a permutation, as the expert grouping makes
++        std::iota(slot.begin(), slot.end(), 0);
++        std::shuffle(slot.begin(), slot.end(), rng);
++        float *dDm, *dsh, *dsg, *dwk, *dinj, *dR0, *dRa, *dRb, *dwn, *dbo, *drsa, *drsb;
++        int32_t* dslot;
++        uint16_t *dxa, *dxb;
++        cudaMalloc(&dDm, Dm.size() * 4); cudaMalloc(&dsh, sh.size() * 4); cudaMalloc(&dsg, sg.size() * 4);
++        cudaMalloc(&dwk, wk.size() * 4); cudaMalloc(&dinj, inj.size() * 4); cudaMalloc(&dR0, R.size() * 4);
++        cudaMalloc(&dRa, R.size() * 4); cudaMalloc(&dRb, R.size() * 4); cudaMalloc(&dwn, wn.size() * 4);
++        cudaMalloc(&dbo, (size_t) TM * N * 4); cudaMalloc(&drsa, (size_t) TM * HC * 4); cudaMalloc(&drsb, (size_t) TM * HC * 4);
++        cudaMalloc(&dslot, slot.size() * 4); cudaMalloc(&dxa, (size_t) TM * D * 2); cudaMalloc(&dxb, (size_t) TM * D * 2);
++        cudaMemcpy(dDm, Dm.data(), Dm.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dsh, sh.data(), sh.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dsg, sg.data(), sg.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dwk, wk.data(), wk.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dinj, inj.data(), inj.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dR0, R.data(), R.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dwn, wn.data(), wn.size() * 4, cudaMemcpyHostToDevice);
++        cudaMemcpy(dslot, slot.data(), slot.size() * 4, cudaMemcpyHostToDevice);
++        for (int64_t T : {(int64_t) 1, (int64_t) 33, (int64_t) 1000, (int64_t) 8192, TM}) {
++            cudaMemcpy(dRa, dR0, (size_t) T * D * 4, cudaMemcpyDeviceToDevice);
++            cudaMemcpy(dRb, dR0, (size_t) T * D * 4, cudaMemcpyDeviceToDevice);
++            cudaMemset(dxa, 0xff, (size_t) T * D * 2); cudaMemset(dxb, 0x7f, (size_t) T * D * 2);
++            cudaMemset(drsa, 0xff, (size_t) T * HC * 4); cudaMemset(drsb, 0x7f, (size_t) T * HC * 4);
++            // slots of a T-token chunk index rows [0, T*KT): remap modulo
++            std::vector<int32_t> s2((size_t) T * KT);
++            for (size_t i = 0; i < s2.size(); ++i) s2[i] = slot[i] % (int32_t) (T * KT);
++            cudaMemcpy(dslot, s2.data(), s2.size() * 4, cudaMemcpyHostToDevice);
++            P::moe_combine(dDm, dslot, dwk, dsh, dsg, dbo, T, KT, nullptr);
++            P::gr_write_norm_rs(dRa, dbo, dinj, HC, dwn, 1e-6f, drsa, dxa, T, nullptr);
++            const bool ran = P::moe_write_norm_rs(dRb, dDm, dslot, dwk, dsh, dsg, KT, dinj, HC, dwn, 1e-6f, drsb, dxb, T, nullptr);
++            cudaDeviceSynchronize();
++            std::vector<uint32_t> a((size_t) T * D), b((size_t) T * D);
++            std::vector<uint16_t> xa((size_t) T * D), xb((size_t) T * D);
++            std::vector<uint32_t> ra((size_t) T * HC), rb((size_t) T * HC);
++            cudaMemcpy(a.data(), dRa, a.size() * 4, cudaMemcpyDeviceToHost);
++            cudaMemcpy(b.data(), dRb, b.size() * 4, cudaMemcpyDeviceToHost);
++            cudaMemcpy(xa.data(), dxa, xa.size() * 2, cudaMemcpyDeviceToHost);
++            cudaMemcpy(xb.data(), dxb, xb.size() * 2, cudaMemcpyDeviceToHost);
++            cudaMemcpy(ra.data(), drsa, ra.size() * 4, cudaMemcpyDeviceToHost);
++            cudaMemcpy(rb.data(), drsb, rb.size() * 4, cudaMemcpyDeviceToHost);
++            size_t bad = 0;
++            for (size_t i = 0; i < a.size(); ++i) bad += a[i] != b[i];
++            size_t badx = 0;
++            for (size_t i = 0; i < xa.size(); ++i) badx += xa[i] != xb[i];
++            size_t badr = 0;
++            for (size_t i = 0; i < ra.size(); ++i) badr += ra[i] != rb[i];
++            const bool ok = ran && bad == 0 && badx == 0 && badr == 0 && cudaGetLastError() == cudaSuccess;
++            std::printf("k=%d T=%lld: R %zu, rs %zu, bf16 %zu values differ: %s\n", KT, (long long) T, bad, badr, badx,
++                        ok ? "ok" : "FAIL");
++            fails += !ok;
++        }
++        if (bench) {
++            const int64_t T = TM;
++            std::vector<int32_t> s2((size_t) T * KT);
++            for (size_t i = 0; i < s2.size(); ++i) s2[i] = slot[i];
++            cudaMemcpy(dslot, s2.data(), s2.size() * 4, cudaMemcpyHostToDevice);
++            cudaEvent_t e0, e1, e2;
++            cudaEventCreate(&e0); cudaEventCreate(&e1); cudaEventCreate(&e2);
++            const int it = 20;
++            for (int w = 0; w < 3; ++w) {
++                P::moe_combine(dDm, dslot, dwk, dsh, dsg, dbo, T, KT, nullptr);
++                P::gr_write_norm_rs(dRa, dbo, dinj, HC, dwn, 1e-6f, drsa, dxa, T, nullptr);
++                P::moe_write_norm_rs(dRb, dDm, dslot, dwk, dsh, dsg, KT, dinj, HC, dwn, 1e-6f, drsb, dxb, T, nullptr);
++            }
++            cudaEventRecord(e0);
++            for (int i = 0; i < it; ++i) {
++                P::moe_combine(dDm, dslot, dwk, dsh, dsg, dbo, T, KT, nullptr);
++                P::gr_write_norm_rs(dRa, dbo, dinj, HC, dwn, 1e-6f, drsa, dxa, T, nullptr);
++            }
++            cudaEventRecord(e1);
++            for (int i = 0; i < it; ++i)
++                P::moe_write_norm_rs(dRb, dDm, dslot, dwk, dsh, dsg, KT, dinj, HC, dwn, 1e-6f, drsb, dxb, T, nullptr);
++            cudaEventRecord(e2);
++            cudaEventSynchronize(e2);
++            float t01 = 0, t12 = 0;
++            cudaEventElapsedTime(&t01, e0, e1);
++            cudaEventElapsedTime(&t12, e1, e2);
++            std::printf("k=%d T=%lld: combine + write_norm %.2f ms, fused %.2f ms (%.1f%% less)\n", KT, (long long) T,
++                        t01 / it, t12 / it, 100.0 * (1.0 - t12 / t01));
++        }
++        cudaFree(dDm); cudaFree(dsh); cudaFree(dsg); cudaFree(dwk); cudaFree(dinj); cudaFree(dR0); cudaFree(dRa);
++        cudaFree(dRb); cudaFree(dwn); cudaFree(dbo); cudaFree(drsa); cudaFree(drsb); cudaFree(dslot); cudaFree(dxa);
++        cudaFree(dxb);
++    }
++    std::printf(fails ? "FAILED\n" : "all ok\n");
++    return fails ? 1 : 0;
++}
+-- 
+2.43.0
+

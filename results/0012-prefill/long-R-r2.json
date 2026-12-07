@@ -1,0 +1,26 @@
+{
+ "8k/q0": {
+  "text": "Here are the values for entries 0 to 25, listed in order:\n\n28974\n6245\n87026\n90593\n60007\n73994\n92986\n4862\n8224\n10714\n27765\n69639\n50106\n40580\n37675\n8228\n11418\n75940\n91388\n48958\n42700\n3655\n85038\n23332\n33185\n30790\n\nThe largest value among these is **92986** (entry 6).",
+  "prompt_tokens": 12493
+ },
+ "8k/q1": {
+  "text": "## Top 5 Most Frequent Words (approximate counts across all 307 entries)\n\n| Rank | Word | Approx. Count |\n|------|-------|---------------|\n| 1 | **router** | ~155 |\n| 2 | **compiler** | ~150 |\n| 3 | **expert** | ~145 |\n| 4 | **bandwidth** | ~140 |\n| 5 | **scheduler** | ~135 |\n\n*(These are rough estimates \u2014 the words appear with high and fairly similar frequency throughout.)*\n\n---\n\n## A Short Story\n\nThe **expert** arrived at the edge of the network just as the **scheduler** began its nightly rotation. She had been called in because the **router** at the central hub had started making decisions no one could explain \u2014 rerouting packets through dead nodes, favoring certain **bandwidth** channels over others without reason.\n\nThe first thing she did was check the **compiler**. Its logs were clean, almost too clean, as though someone had smoothed them by hand. She traced the **router**'s decision tree backward and found a pattern: every seventh packet was being sent through a path that didn't exist on any map.\n\nShe asked the **scheduler** to freeze its queue. The **scheduler** complied, but the **router** kept moving packets anyway, as if breathing without lungs.\n\nThat",
+  "prompt_tokens": 12485
+ },
+ "30k/q0": {
+  "text": "1. 97772\n2. 7695\n3. 47403\n4. 17317\n5. 11861\n6. 32695\n7. 57493\n8. 31113\n9. 86184\n10. 70168\n11. 76864\n12. 67194\n13. 6526\n14. 88381\n15. 76852\n16. 8344\n17. 72607\n18. 72817\n19. 65927\n20. 81030\n21. 74625\n22. 2227\n23. 99433\n24. 77963\n25. 81970\n26. 56077\n\nThe largest value among entries 0 to 25 is **99433** (entry 22).",
+  "prompt_tokens": 47230
+ },
+ "30k/q1": {
+  "text": "## Top 5 Most Frequent Words\n\n| Rank | Word | Approximate Count |\n|------|------|-------------------|\n| 1 | **compiler** | ~130 |\n| 2 | **router** | ~125 |\n| 3 | **shader** | ~120 |\n| 4 | **gradient** | ~115 |\n| 5 | **scheduler** | ~110 |\n\n---\n\n## The Story\n\nThe **compiler** woke before dawn, as it always did. It stood at the edge of the silicon valley and watched the **scheduler** route its first light across the hills.\n\nBelow, the **shader** rivers shimmered \u2014 each one carrying a different **gradient** of color, from deep violet to pale gold, pooling in the lowlands where the **router** streams converged.\n\nThe **compiler** had a job to do. Every morning it translated the dreams of the valley into something the machines could understand: a language of packets and pipelines, of queues and caches, of bandwidth and latency. It was patient work. It always had been.\n\nThe **scheduler** met it at the crossroads, its ledger open, its lists already organized. \"The **shader** grove needs attention,\" it said. \"Three of the **gradient** channels are running hot, and the **router** at the eastern fork is dropping signals.\"\n\nSo the **compiler",
+  "prompt_tokens": 47243
+ },
+ "100k/q0": {
+  "text": "50967\n32238\n85259\n83691\n52241\n57326\n27742\n14557\n19900\n10021\n63962\n21383\n29819\n92888\n62345\n58940\n16803\n39059\n42852\n90384\n83715\n37121\n51669\n74737\n57496\n11846\n\nThe largest value among entries 0 to 25 is **92888** (entry 13).",
+  "prompt_tokens": 160034
+ },
+ "100k/q1": {
+  "text": "## Top 5 Most Frequent Words\n\n| Rank | Word | Approx. Count |\n|------|------|---------------|\n| 1 | **scheduler** | ~190 |\n| 2 | **router** | ~185 |\n| 3 | **compiler** | ~175 |\n| 4 | **buffer** | ~170 |\n| 5 | **thread** | ~165 |\n\n---\n\n## A Short Story\n\nThe **scheduler** woke before dawn, as always. She stood at the edge of the city where the **router** towers blinked their slow, patient lights \u2014 each one a decision waiting to be made.\n\nBelow her, the **compiler** hummed in its workshop, translating raw thought into something the machines could hold. It worked in silence, folding language into logic, logic into light.\n\nA courier arrived with a message sealed in a **buffer** \u2014 not because the words needed protecting, but because they needed time. Time to settle. Time to become more than what they'd been when they were sent.\n\nThe message said: *the **thread** that connects us was never meant to be singular.*\n\nThe scheduler read it twice, then looked out at the city \u2014 at all the small lights, all the paths crossing and diverging \u2014 and understood. The system had been running for so long it had forgotten why. The courier had come to remind it.",
+  "prompt_tokens": 160039
+ }
+}
