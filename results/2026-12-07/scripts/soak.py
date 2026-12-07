@@ -33,7 +33,9 @@ def event(**k):
 txt = []
 for pat in ("**/*.md", "**/*.py", "**/*.cpp", "**/*.hpp", "**/*.cu", "**/*.h"):
     for q in sorted(glob.glob(o.corpus + "/" + pat, recursive=True)):
-        txt.append("\n\n### FILE " + q[len(o.corpus):] + "\n" + open(q, errors="replace").read())
+        t = open(q, errors="replace").read()
+        if not t or sum(c.isdigit() for c in t) > 0.2 * len(t): continue  # skip number tables (unicode data): ~1 char/token, they wreck the length targets
+        txt.append("\n\n### FILE " + q[len(o.corpus):] + "\n" + t)
 LONGQ = ["Write a clear 700-word explanation of what the project above does and who would use it.",
          "Write a complete, commented Python program that uses this project's API, with error handling.",
          "Forget the files. Write a 700-word short story about a night shift at a lighthouse.",
@@ -99,9 +101,15 @@ def burst(n=8):
 def long_prompt(depth):
     global CPT
     mode = rnd.choice(["greedy", "sampled"]); q = rnd.choice(LONGQ)
-    msgs = [{"role": "user", "content": tag() + body(int((depth - 300) * CPT)) + "\n\n" + q}]
-    r = record("long", mode, False, lambda: stream(msgs, 1000, mode, False), depth=depth, max_tokens=1000)
-    if r.get("prompt_tokens"): CPT = CPT * depth / max(r["prompt_tokens"], 1) if abs(r["prompt_tokens"] - depth) > depth * 0.03 else CPT
+    # token counts vary about +-8% around the estimate with the files drawn. At 240K, +8% plus the answer passes the 262144
+    # context (400), so the deepest prompts aim 8% low, and one that still gets a 400 is retried once at 83%.
+    for shrink in ((0.92, 0.83) if depth >= 200000 else (1.0,)):
+        aim = int((depth - 300) * shrink) + 300
+        msgs = [{"role": "user", "content": tag() + body(int((aim - 300) * CPT)) + "\n\n" + q}]
+        r = record("long", mode, False, lambda: stream(msgs, 1000, mode, False), depth=depth, aim=aim, max_tokens=1000)
+        if not (r["error"] or "").startswith("HTTPError: HTTP Error 400"): break
+    if r.get("prompt_tokens") and abs(r["prompt_tokens"] - aim) > aim * 0.03:  # recalibrate, at most 15% per step
+        CPT *= min(1.15, max(0.85, aim / r["prompt_tokens"]))
     return r
 
 def gpu():
@@ -121,8 +129,8 @@ def server_rss():
     tot = 0
     for p in glob.glob("/proc/[0-9]*"):
         try:
-            c = open(p + "/cmdline", "rb").read()
-            if b"basalt" in c and b"serve" in c:
+            c = open(p + "/cmdline", "rb").read().split(b"\0")
+            if (c[0].endswith(b"basalt") and (b"serve" in c or b"--serve" in c)) or b"serve.server" in c:  # engine + wrapper, not this script
                 for l in open(p + "/status"):
                     if l.startswith("VmRSS"): tot += int(l.split()[1]) // 1024
         except Exception: pass
@@ -168,3 +176,5 @@ while time.time() < END and not stop.is_set():
             event(ev="CRASH", i=i)
             if not restart(): event(ev="RESTART_FAILED"); break
 event(ev="END", requests=i); stop.set()
+if server["proc"] and server["proc"].poll() is None:  # a server this script restarted is in its own session: stop it too
+    os.killpg(server["proc"].pid, signal.SIGTERM)

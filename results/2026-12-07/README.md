@@ -22,6 +22,7 @@ Every request carries a unique tag (no prompt cache or repeated answer can help)
 | Long prompts (earlier figures were from another build, not this file) | 127 at 1.6K, 119 at 30K, 113 at 116K, 109 at 216K | first numbers for this file (longest prompt 216K, not 240K) |
 | Prompt reading ~4,000 tok/s | 4,390 at 30K, 4,140 at 116K, 3,910 at 216K | holds from 30K up |
 | Needles at 32K/128K/240K | 3/3 at 34-35K (2 of 2), 3/3 at 138K (2 of 2), 3/3 at 262K, 2/3 at 252K (answer cut by the script's 60-token cap mid-code) | 17 of 18 codes returned |
+| (next night) 240K row, 240K needles, soak | 104 tok/s at 234K; 3/3 at 249K and 258K; 2 h soak, 1,735 requests, 0 errors | see [below](#added-the-next-night-a-full-240k-row-more-240k-needles-a-2-hour-soak) |
 
 ## One user (`bench/oneuser.py`, 4 runs per mode, 1 round each)
 
@@ -74,12 +75,53 @@ codes with labels), so this is a cap artefact rather than a recall miss, but it 
 - **GSM8K** 195/200 (thinking on, greedy) and **MMLU-Pro** 161/200 (seeded 200-item sample, thinking off, greedy), from
   [`scripts/qual.py`](scripts/qual.py); per-item answers in `raw/gsm8k-gptq.jsonl` and `raw/mmlupro-gptq.jsonl`.
 
+## Added the next night: a full 240K row, more 240K needles, a 2-hour soak
+
+Same clean build (patches 0001-0010), same file and `spark.json`, one Spark; `run.sh ... longctx240 needle240`, then
+`soak:7`.
+
+**Long prompts at ~240K** (`longctx240`, 8 requests, 4 tasks x 2, 1,000-token answers). [`raw/longctx-240k.json`](raw/longctx-240k.json)
+
+| Prompt (tokens) | Writing speed, median (range) | First word, median (range) | Prompt reading |
+|---|---|---|---|
+| 234,455 (227,116-257,059) | 104 (84-149) | 60.5 s (57.9-67.8) | about 3,900 tok/s |
+
+By task: code 132, table 128, prose 92, story 84.
+
+**Needles at ~240K** (`needle240`, 4 runs): 3/3 at 249,354 and 3/3 at 258,012 tokens. The other two runs never reached the
+model: `needle.py` sizes its prompt at 3.3 characters per token, those two shuffles came out above the 262,144-token
+context with the answer, and the server rejected them (HTTP 400, as it should; it never truncates). So 6 of 6 codes from
+the 2 runs that fit; together with the first night, every needle run that fit the context returned all three codes,
+apart from the one 60-token-cap cut above. Rows with `"extra": true` in [`raw/needle.jsonl`](raw/needle.jsonl).
+
+**Soak, stopped early at 2 h 03 min** (planned 7 h; the room the Spark sits in got too hot, so we stopped it by hand.
+It did not fail). [`scripts/soak.py`](scripts/soak.py): one user (code / prose / chat / structured / other languages,
+greedy or sampled, thinking on 30% of the time), 8-user bursts, and long prompts of 8K-240K tokens, every request with a
+unique tag. Raw: [`raw/soak-requests.jsonl`](raw/soak-requests.jsonl) (every request),
+[`raw/soak-monitor.jsonl`](raw/soak-monitor.jsonl) (memory and GPU every 10 s), [`raw/soak-events.jsonl`](raw/soak-events.jsonl).
+
+- 1,735 requests, **0 errors, 0 crashes, no restarts**.
+- One user, thinking off, median tok/s: code 176 greedy / 163 sampled, prose 96 / 97, chat 120 / 115, other languages
+  97 / 94, structured 197 / 184. Greedy code in hour 1 vs hour 2: 176 vs 177 (no slowdown).
+- 8-user bursts (132): total 194 tok/s median (188-200).
+- Long prompts: 8K (29) 147 tok/s, 32K (16) 103, 64K (29) 98, 128K (22) 95, 200-245K (3) 136; prompt reading
+  4,000-4,300 tok/s up to 128K and about 3,750 at 200-245K.
+- Memory: server RSS 45.6 GB at the start, 45.9 GB at the end (+0.24 GB over 2 h, flat in the second hour); available
+  memory 46.7-51.3 GB the whole time; swap unchanged.
+- GPU: median 85 C, peak 92 C. 14 of 739 samples were above 90 C, never two in a row, so the soak's heat stop (two
+  samples in a row above 90 C) never fired. This Spark sat in a warm room; a cooler room should run lower.
+
+`soak.py` fixes made on the first run (it had only been tried against a mock server): the server-memory column matched
+the soak script's own process and missed the engine; two Unicode-table source files (about 1 character per token)
+threw the long-prompt sizing off, so files that are over 20% digits are now skipped and the size correction is limited to
+15% per step; the ~240K prompts now aim 8% low and retry once 10% shorter on a 400, because the corpus varies about +-8%
+in characters per token and 240K + 8% + the answer passes the 262,144 context.
+
 ## Not measured yet
 
 The Sparks were needed for other work before these could run; the scripts are here so anyone can run them:
 
-- **Soak** (6-8 h mixed load, every request and 10-second memory/GPU samples logged): `scripts/soak.py` (`run.sh ... soak:7`).
+- **A full 6-8 h soak** (the run above stopped at 2 h): `run.sh ... soak:7`.
 - **What happens without `max-running: 8`** (watchdog stops the server before memory runs out): `run.sh ... maxrun`.
-- **A full 240K-token long-prompt row**: `run.sh ... longctx240` (target 264000 gives about 240K tokens).
 - **One-user speed on a second Spark** (machine-to-machine spread): `run.sh ... oneuser:gptq`.
 - **16/64 users with `max-running: 64`, 64K context** (the setting of the old many-user numbers): `run.sh ... users64`.

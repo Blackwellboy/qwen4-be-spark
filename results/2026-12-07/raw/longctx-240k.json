@@ -1,0 +1,66 @@
+[
+ {
+  "prompt": 236854,
+  "tokens": 840,
+  "first_word_s": 59.15,
+  "tok_s": 92.5,
+  "kind": "prose",
+  "depth": 264000
+ },
+ {
+  "prompt": 232103,
+  "tokens": 1000,
+  "first_word_s": 58.58,
+  "tok_s": 115.9,
+  "kind": "code",
+  "depth": 264000
+ },
+ {
+  "prompt": 253285,
+  "tokens": 1000,
+  "first_word_s": 66.01,
+  "tok_s": 83.9,
+  "kind": "story",
+  "depth": 264000
+ },
+ {
+  "prompt": 227116,
+  "tokens": 1000,
+  "first_word_s": 57.85,
+  "tok_s": 126.1,
+  "kind": "table",
+  "depth": 264000
+ },
+ {
+  "prompt": 236807,
+  "tokens": 677,
+  "first_word_s": 60.68,
+  "tok_s": 91.5,
+  "kind": "prose",
+  "depth": 264000
+ },
+ {
+  "prompt": 231328,
+  "tokens": 1000,
+  "first_word_s": 60.63,
+  "tok_s": 149.0,
+  "kind": "code",
+  "depth": 264000
+ },
+ {
+  "prompt": 257059,
+  "tokens": 616,
+  "first_word_s": 67.82,
+  "tok_s": 84.9,
+  "kind": "story",
+  "depth": 264000
+ },
+ {
+  "prompt": 231891,
+  "tokens": 1000,
+  "first_word_s": 60.3,
+  "tok_s": 129.6,
+  "kind": "table",
+  "depth": 264000
+ }
+]
