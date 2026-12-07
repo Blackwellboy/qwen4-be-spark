@@ -1,0 +1,51 @@
+From 2f10e08380fd4b1bfdb964cf047d5f30670d4f41 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Mon, 7 Dec 2026 21:09:04 +1100
+Subject: [PATCH 1/3] qwen4exp: GDN mid-chain kernels for Q4_K x3 and Q5_K x3
+ layers, and the 2048-wide GDN gates unrolled (same bits)
+
+Ported from qwen4-be-spark patches 0010 and 0002 (second half) onto 1a2f6c94.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/models/qwen4exp/kernels/mid_chain.cu      |  2 +-
+ src/models/qwen4exp/kernels/verify_kernels.cu | 10 ++++++++++
+ 2 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/models/qwen4exp/kernels/mid_chain.cu b/src/models/qwen4exp/kernels/mid_chain.cu
+index 546be203..17989f52 100644
+--- a/src/models/qwen4exp/kernels/mid_chain.cu
++++ b/src/models/qwen4exp/kernels/mid_chain.cu
+@@ -614,7 +614,7 @@ bool types_ok(const MidChainArgs& a) {
+ 
+ // One kernel per (window rows, projection types) for the projection type triples of the packs, and the generic one (the
+ // types picked at run time) for any other.
+-#define MID_TRIPLES X(14, 14, 14) X(23, 21, 12) X(8, 8, 8) X(kNativeI8Row, kNativeI8Row, kNativeI8Row)
++#define MID_TRIPLES X(14, 14, 14) X(23, 21, 12) X(8, 8, 8) X(kNativeI8Row, kNativeI8Row, kNativeI8Row) X(12, 12, 12) X(13, 13, 13)
+ template <int T>
+ MFn mid_pick_t(int q, int z, int o) {
+ #define X(a, b, c) if (q == a && z == b && o == c) return k_mid<T, a, b, c, false>;
+diff --git a/src/models/qwen4exp/kernels/verify_kernels.cu b/src/models/qwen4exp/kernels/verify_kernels.cu
+index 3a2e3677..f2f226bf 100644
+--- a/src/models/qwen4exp/kernels/verify_kernels.cu
++++ b/src/models/qwen4exp/kernels/verify_kernels.cu
+@@ -1057,6 +1057,16 @@ static void gdn_ab_multi_tile(const float* x, const uint16_t* w_alpha, const uin
+         else
+             launch_pdl(gdn_ab_multi_unrolled_kernel<kVerifySegMaxT, 10>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
+                        x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
++    } else if (n_embd == 32 * 8 * 8) {   // rows of 2048 take the unrolled kernel (the same bits)
++        if (n_tok <= 4)
++            launch_pdl(gdn_ab_multi_unrolled_kernel<4, 8>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
++                       x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
++        else if (n_tok <= 6)
++            launch_pdl(gdn_ab_multi_unrolled_kernel<6, 8>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
++                       x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
++        else
++            launch_pdl(gdn_ab_multi_unrolled_kernel<kVerifySegMaxT, 8>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
++                       x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
+     } else if (n_tok <= 4) {
+         launch_pdl(gdn_ab_multi_kernel<4>, dim3(blocks), dim3(64), 0, (cudaStream_t) stream,
+                    x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok);
+-- 
+2.43.0
+

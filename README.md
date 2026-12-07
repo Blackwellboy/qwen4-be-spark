@@ -1,5 +1,9 @@
 # Qwen4 35B Blackwell Edition on one DGX Spark
 
+> **Branch `try/upstream-rebase` (7 Dec 2026): a candidate under test, not the published recipe.** Basalt main `1a2f6c94`
+> plus patches 0001-0003 here, serving pack H2 (`pack/make-h2.sh`: the GPTQ pack plus int8 copies for prompts).
+> Measurements: findings repo `spark/rebase/`. The numbers below are the published recipe's (branch `main`).
+
 The fastest one-user setup we have found for our uncensored Qwen4-35B-A3B ("Blackwell Edition", BE) on **a single NVIDIA
 DGX Spark (GB10, TP1)**: the [Basalt](https://github.com/jesdga95/basalt) engine with ten patches, a model file with the
 DFlash2 block drafter built in, and the settings a Spark needs.

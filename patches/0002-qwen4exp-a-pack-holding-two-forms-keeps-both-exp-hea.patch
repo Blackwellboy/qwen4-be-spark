@@ -1,0 +1,203 @@
+From 2c6c90242e2f72c4a991d065388de094f28d6056 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Mon, 7 Dec 2026 21:12:35 +1100
+Subject: [PATCH 2/3] qwen4exp: a pack holding two forms keeps both: --exp
+ head_q8=1 (the Q8_0 head's bit planes for the target, the int8 rows for the
+ drafters) and --exp dec_gguf=1 (decode from the GGUF dense blocks, prompts
+ from the int8 rows)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../models/qwen4exp/decode/native_head.hpp    |  4 ++
+ src/models/qwen4exp/decode/native_head.cpp    | 40 ++++++++++++++-----
+ .../qwen4exp/decode/verify/record_head.cpp    |  2 +-
+ src/models/qwen4exp/load/dense_i8.cpp         |  3 +-
+ src/models/qwen4exp/load/qfn_run.cpp          |  6 +++
+ 5 files changed, 44 insertions(+), 11 deletions(-)
+
+diff --git a/include/basalt/models/qwen4exp/decode/native_head.hpp b/include/basalt/models/qwen4exp/decode/native_head.hpp
+index 43603821..fb144281 100644
+--- a/include/basalt/models/qwen4exp/decode/native_head.hpp
++++ b/include/basalt/models/qwen4exp/decode/native_head.hpp
+@@ -47,6 +47,9 @@ public:
+     /// The pack's row-scaled int8 head for the W8A8 verify head (prefill/i8_gemm.hpp's plane): codes [n_out][n_in]
+     /// then FP32 row scales; null without the pack's head_i8 section.
+     const void* i8() const { return i8_; }
++    /// The int8 rows serve the target's head (verify, run()): no Q8_0 planes beside them (--exp head_q8).
++    const void* i8_target() const { return weights_ == nullptr ? i8_ : nullptr; }
++    static bool head_q8_on();
+ 
+ private:
+     bool load_i8(const ModelFile& mf, int64_t n_in, int64_t n_out, LoadPlan& reads, std::string& err);
+@@ -58,6 +61,7 @@ private:
+     int type_ = -1;
+     bool planes_ = false;
+     void* i8_ = nullptr;
++    uint64_t q8_bytes_ = 0;
+ };
+ 
+ /// `token_embd.weight` in its GGUF form (the IQ model files), in mapped pinned host memory: a row
+diff --git a/src/models/qwen4exp/decode/native_head.cpp b/src/models/qwen4exp/decode/native_head.cpp
+index 6079aef5..2db63124 100644
+--- a/src/models/qwen4exp/decode/native_head.cpp
++++ b/src/models/qwen4exp/decode/native_head.cpp
+@@ -17,9 +17,14 @@
+ #include <cstring>
+ #include <exception>
+ #include "basalt/log.hpp"
++#include "basalt/core/diag.hpp"
+ 
+ namespace basalt::core {
+ 
++// --exp head_q8=1: a pack holding both head_i8 and a Q8_0 output.weight keeps both, the Q8_0 rows (as bit planes: the
++// verify window's screened head) for the target and the int8 rows for the drafters' top-k.
++bool NativeHead::head_q8_on() { return exp_flag("head_q8", 0) != 0; }
++
+ NativeHead::~NativeHead() {
+     if (i8_) cudaFree(i8_);
+     if (vproxy_) cudaFree(vproxy_);
+@@ -29,24 +34,27 @@ NativeHead::~NativeHead() {
+ 
+ bool NativeHead::plan_bytes(const std::vector<std::string>& shards, const ModelFile& mf, uint64_t& out,
+                             std::string& err) {
++    uint64_t i8b = 0;
+     if (const Json* rec = mf.meta().get("head_i8")) {   // the int8 rows, the head's only form
+         const Json *in = rec->get("in"), *n = rec->get("out");
+         if (in == nullptr || n == nullptr) {
+             err = "native head: meta.head_i8 has no shape";
+             return false;
+         }
+-        out = basalt::kernels::w8a8_plane_bytes((long long) n->u64(), (int) in->u64());
+-        return true;
++        i8b = basalt::kernels::w8a8_plane_bytes((long long) n->u64(), (int) in->u64());
++        out = i8b;
++        if (!head_q8_on()) return true;
+     }
+     try {
+         const basalt::GgufModel model(shards);
+         const basalt::TensorInfo* tensor = model.find("output.weight");
++        if (i8b > 0 && (!tensor || tensor->type != 8)) return true;   // head_q8: only a Q8_0 output.weight beside the rows
+         if (!tensor || !basalt::kernels::native_mmvq_supported((int) tensor->type) || tensor->shape.size() != 2) {
+             err = "native head: expected a natively supported output.weight";
+             return false;
+         }
+-        out = basalt::kernels::native_mmvq_weight_bytes((int) tensor->type, (int) tensor->shape[0],
+-                                                        (int) tensor->shape[1]);
++        out = i8b + basalt::kernels::native_mmvq_weight_bytes((int) tensor->type, (int) tensor->shape[0],
++                                                              (int) tensor->shape[1]);
+         if (tensor->type == 14 && basalt::kernels::q6k_vhead_supported((int) tensor->shape[0], (int) tensor->shape[1], 1))
+             out += basalt::kernels::q6k_vproxy_bytes((int64_t) tensor->shape[1]);
+         return true;
+@@ -63,7 +71,11 @@ bool NativeHead::load(const std::vector<std::string>& shards, const ModelFile& m
+         err = "native head requires positive int32 dimensions and whole 256-value rows";
+         return false;
+     }
+-    if (mf.meta().get("head_i8") != nullptr) return load_i8(mf, n_in, n_out, reads, err);
++    const bool both = mf.meta().get("head_i8") != nullptr;
++    if (both) {
++        if (!load_i8(mf, n_in, n_out, reads, err)) return false;
++        if (!head_q8_on()) return true;
++    }
+     try {
+         // The architecture is the metadata shard's; output.weight comes from whichever shard holds it (shard 2
+         // of Unsloth's UD-Q4_K_XL, whose shard 1 holds no tensor).  GgufModel refuses a duplicate across shards.
+@@ -72,6 +84,10 @@ bool NativeHead::load(const std::vector<std::string>& shards, const ModelFile& m
+         if (!err.empty()) return false;
+         size_t at = 0;
+         const basalt::TensorInfo* tensor = model.find("output.weight", &at);
++        if (both && (!tensor || tensor->type != 8)) {   // head_q8 takes a Q8_0 output.weight only; else the int8 rows serve alone
++            basalt::log::warn("basalt", "native head: --exp head_q8 needs a Q8_0 output.weight beside head_i8; the int8 rows serve");
++            return true;
++        }
+         const basalt::GgufFile& gguf = model.shard(at);
+         if (!tensor || !basalt::kernels::native_mmvq_supported((int) tensor->type) || tensor->shape.size() != 2 ||
+             tensor->shape[0] != (uint64_t) n_in || tensor->shape[1] != (uint64_t) n_out) {
+@@ -89,7 +105,7 @@ bool NativeHead::load(const std::vector<std::string>& shards, const ModelFile& m
+         void* weights = nullptr;
+         void* scratch = nullptr;
+         cudaError_t status = cudaMalloc(&weights, bytes);
+-        if (status == cudaSuccess)
++        if (status == cudaSuccess && scratch_ == nullptr)
+             status = cudaMalloc(&scratch, basalt::kernels::native_q8_1_bytes((int) n_in, 1));
+         if (status != cudaSuccess) {
+             if (scratch) cudaFree(scratch);
+@@ -105,8 +121,14 @@ bool NativeHead::load(const std::vector<std::string>& shards, const ModelFile& m
+         it.device = dev;
+         reads.add(it);
+         weights_ = weights;
+-        scratch_ = scratch;
+-        bytes_ = bytes;
++        if (scratch != nullptr) scratch_ = scratch;
++        if (both) {   // the planes serve the verify head and run(); the int8 rows (i8_, bytes_ as load_i8 set them) the drafters
++            q8_bytes_ = bytes;
++            basalt::log::info("basalt", "native head: the Q8_0 rows (bit planes) beside the int8 rows, %.0f MiB more (--exp head_q8)",
++                              (double) bytes / 1048576.0);
++        } else {
++            bytes_ = bytes;
++        }
+         n_in_ = (int) n_in;
+         n_out_ = (int) n_out;
+         type_ = (int) tensor->type;
+@@ -190,7 +212,7 @@ bool NativeHead::run(const float* mixed, float* logits, void* stream, std::strin
+         return false;
+     }
+     try {
+-        if (i8_ != nullptr) {   // W8A8 on the int8 rows (the activations rounded once, from the floats)
++        if (i8_ != nullptr && weights_ == nullptr) {   // W8A8 on the int8 rows (the activations rounded once, from the floats)
+             basalt::kernels::w8a8_quantize(mixed, scratch_, n_in_, 1, stream);
+             basalt::kernels::w8a8_head(i8_, n_in_, n_out_, scratch_, 1, logits, stream);
+         } else if (type_ == 13) {
+diff --git a/src/models/qwen4exp/decode/verify/record_head.cpp b/src/models/qwen4exp/decode/verify/record_head.cpp
+index fb2f7954..6234910f 100644
+--- a/src/models/qwen4exp/decode/verify/record_head.cpp
++++ b/src/models/qwen4exp/decode/verify/record_head.cpp
+@@ -86,7 +86,7 @@ bool Verifier::WindowRecorder::head() {
+                     else
+                         native_mmvq(v_.head_->type(), w, x, y, (int) N, n, T, s);
+                 };
+-                if (v_.head_->i8() != nullptr && !v_.hs_two_ && v_.hs_rows_ <= 0) {
++                if (v_.head_->i8_target() != nullptr && !v_.hs_two_ && v_.hs_rows_ <= 0) {
+                     w8a8_quantize(v_.head_mixed_, v_.xq_, (int) N, T, cs);   // the int8 rows round once, from the floats
+                     w8a8_head(v_.head_->i8(), (int) N, (int) v_.n_vocab_, v_.xq_, T, v_.head_logits_, cs);
+                 } else if (v_.hs_two_ && !v_.batch_rec_ && q80p_supported((int) N, T)) {
+diff --git a/src/models/qwen4exp/load/dense_i8.cpp b/src/models/qwen4exp/load/dense_i8.cpp
+index 9504ca58..bff20e85 100644
+--- a/src/models/qwen4exp/load/dense_i8.cpp
++++ b/src/models/qwen4exp/load/dense_i8.cpp
+@@ -2,6 +2,7 @@
+ #include "dense_i8.hpp"
+ 
+ #include "basalt/core/loader.hpp"
++#include "basalt/core/diag.hpp"
+ #include "basalt/core/weights.hpp"
+ #include "basalt/kernels/native_mmvq.hpp"
+ #include "basalt/models/qwen4exp/decode/native_dense.hpp"
+@@ -44,7 +45,7 @@ bool DenseI8::place(const basalt::core::ModelFile& mf, basalt::core::WeightTable
+         reads.add(sc);
+         wt.set_i8(t.name, codes, scales);
+         // decode reads the same copy as a native matrix of the int8-row form, the scales right after the codes
+-        if (q8_1 != nullptr && basalt::core::NativeDense::projection_name(t.name) &&
++        if (q8_1 != nullptr && basalt::core::exp_flag("dec_gguf", 0) == 0 && basalt::core::NativeDense::projection_name(t.name) &&
+             !wt.set_native(t.name, codes, basalt::kernels::kNativeI8Row, q8_1)) {
+             err = "dense_i8: " + t.name + " also has GGUF blocks loaded";
+             return false;
+diff --git a/src/models/qwen4exp/load/qfn_run.cpp b/src/models/qwen4exp/load/qfn_run.cpp
+index 204fc5de..29e33bcd 100644
+--- a/src/models/qwen4exp/load/qfn_run.cpp
++++ b/src/models/qwen4exp/load/qfn_run.cpp
+@@ -128,6 +128,12 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+         };
+         o.native_dense = !holds("attn_output.weight") && !holds("ssm_out.weight");
+         o.hc_bf16 = !hc_fp8 && !holds("hc_attn_down.weight");
++        // --exp dec_gguf=1: a pack that holds both forms (convert.py --dense-i8 both) decodes from the GGUF blocks
++        // (fewer bytes a window) and reads prompts with the int8 rows
++        if (basalt::core::exp_flag("dec_gguf", 0) != 0) {
++            basalt::log::info("basalt generate", "dense: decode from the GGUF blocks, prompts from the int8 rows (--exp dec_gguf)");
++            i8_names.clear();
++        }
+         basalt::core::NativeDense::set_served_elsewhere(std::move(i8_names));
+     }
+     const basalt::core::PackFiles pack_files = basalt::core::PackFiles::from(srcs);
+-- 
+2.43.0
+

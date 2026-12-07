@@ -1,0 +1,81 @@
+From 0991730f2dcab31d6d402dfe72448f08057d7146 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Mon, 7 Dec 2026 21:25:09 +1100
+Subject: [PATCH 3/3] qwen4exp: --exp tile_min=N keeps decode windows under N
+ rows on the grouped expert kernels
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/basalt/models/qwen4exp/decode/verify.hpp       | 3 +++
+ src/models/qwen4exp/decode/verify/expert_resources.cpp | 4 ++++
+ src/models/qwen4exp/decode/verify/record_layer.cpp     | 4 ++--
+ src/models/qwen4exp/decode/verify/record_moe.cpp       | 2 +-
+ 4 files changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/include/basalt/models/qwen4exp/decode/verify.hpp b/include/basalt/models/qwen4exp/decode/verify.hpp
+index dde6df81..16e652e9 100644
+--- a/include/basalt/models/qwen4exp/decode/verify.hpp
++++ b/include/basalt/models/qwen4exp/decode/verify.hpp
+@@ -776,6 +776,9 @@ private:
+     uint16_t* xh16_ = nullptr;    // f16 activation rows for a wide window's tensor-core experts (tile_layer)
+     // the zero-doorbell graph's routed experts of layer l on tensor cores (kernels/moe_ffn.hpp's tiles): NVFP4 at 2048 x 512
+     bool tile_layer(int64_t l) const;
++    /// tile_layer(l) in a window of n rows: --exp tile_min=N keeps windows under N rows on the grouped kernels (on GB10
++    /// a one-user window's few entries run faster there; the bits then depend on the window's width)
++    bool tile_win(int64_t l, int n) const;
+     float* hit_xs_ = nullptr;
+     void* hit_scratch_ = nullptr;
+     float *head_mixed_ = nullptr, *head_inj_ = nullptr, *head_logits_ = nullptr;
+diff --git a/src/models/qwen4exp/decode/verify/expert_resources.cpp b/src/models/qwen4exp/decode/verify/expert_resources.cpp
+index 8e5db90e..aed2facf 100644
+--- a/src/models/qwen4exp/decode/verify/expert_resources.cpp
++++ b/src/models/qwen4exp/decode/verify/expert_resources.cpp
+@@ -38,6 +38,10 @@ bool Verifier::tile_layer(int64_t l) const {
+     return f.gu_type == 40 && f.up_type == 40 && f.d_type == 40 && f.n_embd == 2048 && f.n_ff == 512 &&
+            L.bytes == basalt::kernels::moe::tail_offset(2048, 512) + 16;
+ }
++bool Verifier::tile_win(int64_t l, int n) const {
++    static const int min_rows = (int) basalt::core::exp_flag("tile_min", 0);
++    return tile_layer(l) && n >= min_rows;
++}
+ using namespace verify_detail;
+ 
+ // The staged copies of the last batch window, in ns: [layer * 2] the copy's start and [layer * 2 + 1] its end (0: none this window)
+diff --git a/src/models/qwen4exp/decode/verify/record_layer.cpp b/src/models/qwen4exp/decode/verify/record_layer.cpp
+index 3622b17e..922ea107 100644
+--- a/src/models/qwen4exp/decode/verify/record_layer.cpp
++++ b/src/models/qwen4exp/decode/verify/record_layer.cpp
+@@ -201,7 +201,7 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+     {
+         // the read's first kernel follows a combine, copy or wait: a plain launch, except after the device-planned
+         // tail's combine kernel (PDL2) or the tensor-core experts' last kernel (down, or the window's combine)
+-        const bool after_tiles = l > v_.lb_ && !dm && v_.ar_on() && v_.tile_layer(l - 1) && !cvec().covers(l - 1);
++        const bool after_tiles = l > v_.lb_ && !dm && v_.ar_on() && v_.tile_win(l - 1, n) && !cvec().covers(l - 1);
+         const bool after_kernel = pdl && (dm || after_tiles) && dec_hc && l > v_.lb_ && !(l == 1 && ple_on);
+         PdlScope ps(pdl, !after_kernel);
+         if (dec_hc) {
+@@ -494,7 +494,7 @@ bool Verifier::WindowRecorder::pre(int64_t l) {
+     }
+     // dm: the route kernel wrote nat_xq_ (q8_1 rows); a float-row layer's grouped call and a tile layer's gate/up read
+     // mixed_, which stays live until post
+-    if (dm || v_.tile_layer(l)) {}
++    if (dm || v_.tile_win(l, n)) {}
+     else if (basalt::kernels::cpu::expert_layout().native)
+         native_expert_act_rows(basalt::kernels::cpu::expert_layout().fmt[(size_t) l], xm, n, v_.nat_xq_, cs);
+     else
+diff --git a/src/models/qwen4exp/decode/verify/record_moe.cpp b/src/models/qwen4exp/decode/verify/record_moe.cpp
+index 37417ba5..635e5c07 100644
+--- a/src/models/qwen4exp/decode/verify/record_moe.cpp
++++ b/src/models/qwen4exp/decode/verify/record_moe.cpp
+@@ -135,7 +135,7 @@ bool Verifier::WindowRecorder::post(int64_t l) {
+         stamp(l, 22);
+     } else if (v_.ar_on()) {
+         stamp(l, 19);
+-        if (v_.tile_layer(l)) {   // every entry's bits are its own at any window size (expert_tile.cuh)
++        if (v_.tile_win(l, n)) {   // every entry's bits are its own at any window size (expert_tile.cuh)
+             const auto& f = lay.fmt[(size_t) l];
+             basalt::kernels::moe::Experts ex;
+             ex.n_expert = (int) g.n_expert;
+-- 
+2.43.0
+
