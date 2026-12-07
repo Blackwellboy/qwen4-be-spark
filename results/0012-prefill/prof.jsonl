@@ -1,0 +1,2 @@
+{"name": "prof-P", "k": 52, "prompt_tokens": 128707, "ttft_s": 31.72, "prefill_tok_s": 4057}
+{"name": "prof-R", "k": 52, "prompt_tokens": 126694, "ttft_s": 31.38, "prefill_tok_s": 4037}

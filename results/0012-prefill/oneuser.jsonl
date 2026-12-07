@@ -1,0 +1,8 @@
+{"arm": "R", "round": 1, "mode": "greedy", "think": false, "code": 185.4, "prose": 100.1, "chat": 115.6, "other": 98.5}
+{"arm": "P", "round": 1, "mode": "greedy", "think": false, "code": 178.7, "prose": 103.5, "chat": 118.8, "other": 98.2}
+{"arm": "P", "round": 2, "mode": "greedy", "think": false, "code": 181.2, "prose": 98.6, "chat": 117.6, "other": 96.6}
+{"arm": "R", "round": 2, "mode": "greedy", "think": false, "code": 181.8, "prose": 100.9, "chat": 123.3, "other": 100.1}
+{"arm": "R", "round": 3, "mode": "greedy", "think": false, "code": 181.6, "prose": 100.4, "chat": 110.1, "other": 98.8}
+{"arm": "P", "round": 3, "mode": "greedy", "think": false, "code": 179.7, "prose": 98.0, "chat": 114.1, "other": 93.4}
+{"arm": "P", "round": 4, "mode": "greedy", "think": false, "code": 177.2, "prose": 99.9, "chat": 118.1, "other": 90.4}
+{"arm": "R", "round": 4, "mode": "greedy", "think": false, "code": 176.6, "prose": 98.5, "chat": 121.6, "other": 99.6}

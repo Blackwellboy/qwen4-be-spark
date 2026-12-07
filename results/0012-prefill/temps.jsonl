@@ -1,0 +1,25 @@
+{"t": "18:05:17", "at": "before R r1", "temp": 50}
+{"t": "18:08:55", "at": "R r1 pf", "temp": 64}
+{"t": "18:10:10", "at": "R r1 oneuser", "temp": 60}
+{"t": "18:11:27", "at": "before P r1", "temp": 59}
+{"t": "18:15:11", "at": "P r1 pf", "temp": 64}
+{"t": "18:16:28", "at": "P r1 oneuser", "temp": 61}
+{"t": "18:17:46", "at": "before P r2", "temp": 63}
+{"t": "18:21:32", "at": "P r2 pf", "temp": 64}
+{"t": "18:22:48", "at": "P r2 oneuser", "temp": 61}
+{"t": "18:24:06", "at": "before R r2", "temp": 60}
+{"t": "18:27:50", "at": "R r2 pf", "temp": 65}
+{"t": "18:29:04", "at": "R r2 oneuser", "temp": 61}
+{"t": "18:30:21", "at": "before R r3", "temp": 60}
+{"t": "18:34:06", "at": "R r3 pf", "temp": 64}
+{"t": "18:35:23", "at": "R r3 oneuser", "temp": 69}
+{"t": "18:36:39", "at": "before P r3", "temp": 63}
+{"t": "18:40:24", "at": "P r3 pf", "temp": 64}
+{"t": "18:41:39", "at": "P r3 oneuser", "temp": 65}
+{"t": "18:42:57", "at": "before P r4", "temp": 63}
+{"t": "18:46:43", "at": "P r4 pf", "temp": 64}
+{"t": "18:47:59", "at": "P r4 oneuser", "temp": 69}
+{"t": "18:49:18", "at": "before R r4", "temp": 63}
+{"t": "18:53:03", "at": "R r4 pf", "temp": 64}
+{"t": "18:54:19", "at": "R r4 oneuser", "temp": 66}
+{"t": "18:55:45", "at": "end", "temp": 57}
