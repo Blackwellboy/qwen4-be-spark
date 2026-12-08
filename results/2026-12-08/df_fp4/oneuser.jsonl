@@ -1,0 +1,16 @@
+{"arm": "B", "round": 1, "mode": "greedy", "temp": 86, "mode": "greedy", "think": false, "code": 130.8, "prose": 84.9, "chat": 98.9, "other": 75.7}
+{"arm": "B", "round": 1, "mode": "sampled", "temp": 80, "mode": "sampled", "think": false, "code": 137.5, "prose": 83.2, "chat": 102.3, "other": 82.2}
+{"arm": "F", "round": 2, "mode": "greedy", "temp": 62, "mode": "greedy", "think": false, "code": 187.5, "prose": 104.8, "chat": 121.8, "other": 100.6}
+{"arm": "F", "round": 2, "mode": "sampled", "temp": 77, "mode": "sampled", "think": false, "code": 190.8, "prose": 110.5, "chat": 110.8, "other": 98.0}
+{"arm": "F", "round": 3, "mode": "greedy", "temp": 64, "mode": "greedy", "think": false, "code": 186.0, "prose": 107.1, "chat": 126.7, "other": 97.0}
+{"arm": "F", "round": 3, "mode": "sampled", "temp": 78, "mode": "sampled", "think": false, "code": 172.2, "prose": 103.7, "chat": 124.1, "other": 101.1}
+{"arm": "B", "round": 4, "mode": "greedy", "temp": 65, "mode": "greedy", "think": false, "code": 179.0, "prose": 104.3, "chat": 126.9, "other": 97.6}
+{"arm": "B", "round": 4, "mode": "sampled", "temp": 80, "mode": "sampled", "think": false, "code": 184.0, "prose": 101.3, "chat": 122.1, "other": 97.3}
+{"arm": "B", "round": 5, "mode": "greedy", "temp": 66, "mode": "greedy", "think": false, "code": 185.2, "prose": 110.2, "chat": 123.4, "other": 95.4}
+{"arm": "B", "round": 5, "mode": "sampled", "temp": 80, "mode": "sampled", "think": false, "code": 177.6, "prose": 100.3, "chat": 118.7, "other": 93.8}
+{"arm": "F", "round": 6, "mode": "greedy", "temp": 65, "mode": "greedy", "think": false, "code": 179.3, "prose": 102.1, "chat": 125.6, "other": 99.4}
+{"arm": "F", "round": 6, "mode": "sampled", "temp": 79, "mode": "sampled", "think": false, "code": 182.1, "prose": 109.7, "chat": 122.4, "other": 100.8}
+{"arm": "F", "round": 7, "mode": "greedy", "temp": 65, "mode": "greedy", "think": false, "code": 190.3, "prose": 109.6, "chat": 127.3, "other": 95.8}
+{"arm": "F", "round": 7, "mode": "sampled", "temp": 79, "mode": "sampled", "think": false, "code": 163.3, "prose": 105.5, "chat": 123.3, "other": 97.0}
+{"arm": "B", "round": 8, "mode": "greedy", "temp": 68, "mode": "greedy", "think": false, "code": 186.0, "prose": 101.9, "chat": 116.4, "other": 101.1}
+{"arm": "B", "round": 8, "mode": "sampled", "temp": 79, "mode": "sampled", "think": false, "code": 170.2, "prose": 103.2, "chat": 121.1, "other": 94.0}
