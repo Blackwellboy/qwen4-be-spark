@@ -1,0 +1,43 @@
+2026-12-07 22:29:06 up R (r1) after 21 s
+saved 22 answers to /home/nothuman/rb/ab-1/text-R-r1.json
+{'name': 'R-r1', 'k': 13, 'prompt_tokens': 29871, 'ttft_s': 7.0, 'prefill_tok_s': 4265}
+{'name': 'R-r1', 'k': 13, 'prompt_tokens': 30871, 'ttft_s': 7.23, 'prefill_tok_s': 4271}
+{'name': 'R-r1', 'k': 52, 'prompt_tokens': 122705, 'ttft_s': 30.26, 'prefill_tok_s': 4055}
+{'name': 'R-r1', 'k': 52, 'prompt_tokens': 128709, 'ttft_s': 32.05, 'prefill_tok_s': 4016}
+2026-12-07 22:34:24 arm R round 1 done
+2026-12-07 22:34:55 up N (r1) after 24 s
+saved 22 answers to /home/nothuman/rb/ab-1/text-N-r1.json
+{'name': 'N-r1', 'k': 13, 'prompt_tokens': 31360, 'ttft_s': 4.86, 'prefill_tok_s': 6448}
+{'name': 'N-r1', 'k': 13, 'prompt_tokens': 30367, 'ttft_s': 4.72, 'prefill_tok_s': 6440}
+{'name': 'N-r1', 'k': 52, 'prompt_tokens': 122705, 'ttft_s': 20.11, 'prefill_tok_s': 6102}
+{'name': 'N-r1', 'k': 52, 'prompt_tokens': 124670, 'ttft_s': 20.46, 'prefill_tok_s': 6094}
+2026-12-07 22:39:40 arm N round 1 done
+2026-12-07 22:40:11 up N (r2) after 24 s
+saved 22 answers to /home/nothuman/rb/ab-1/text-N-r2.json
+{'name': 'N-r2', 'k': 13, 'prompt_tokens': 31377, 'ttft_s': 4.8, 'prefill_tok_s': 6534}
+{'name': 'N-r2', 'k': 13, 'prompt_tokens': 29874, 'ttft_s': 4.64, 'prefill_tok_s': 6439}
+{'name': 'N-r2', 'k': 52, 'prompt_tokens': 124685, 'ttft_s': 20.19, 'prefill_tok_s': 6175}
+{'name': 'N-r2', 'k': 52, 'prompt_tokens': 126702, 'ttft_s': 20.49, 'prefill_tok_s': 6183}
+2026-12-07 22:44:52 arm N round 2 done
+2026-12-07 22:45:21 up R (r2) after 22 s
+saved 22 answers to /home/nothuman/rb/ab-1/text-R-r2.json
+{'name': 'R-r2', 'k': 13, 'prompt_tokens': 31375, 'ttft_s': 7.32, 'prefill_tok_s': 4285}
+{'name': 'R-r2', 'k': 13, 'prompt_tokens': 30852, 'ttft_s': 7.19, 'prefill_tok_s': 4293}
+{'name': 'R-r2', 'k': 52, 'prompt_tokens': 128717, 'ttft_s': 31.9, 'prefill_tok_s': 4035}
+{'name': 'R-r2', 'k': 52, 'prompt_tokens': 120705, 'ttft_s': 29.69, 'prefill_tok_s': 4066}
+2026-12-07 22:50:41 arm R round 2 done
+2026-12-07 22:51:09 up R (r3) after 21 s
+saved 22 answers to /home/nothuman/rb/ab-1/text-R-r3.json
+{'name': 'R-r3', 'k': 13, 'prompt_tokens': 29865, 'ttft_s': 6.97, 'prefill_tok_s': 4283}
+{'name': 'R-r3', 'k': 13, 'prompt_tokens': 29369, 'ttft_s': 6.85, 'prefill_tok_s': 4287}
+{'name': 'R-r3', 'k': 52, 'prompt_tokens': 124725, 'ttft_s': 30.72, 'prefill_tok_s': 4060}
+{'name': 'R-r3', 'k': 52, 'prompt_tokens': 122727, 'ttft_s': 30.2, 'prefill_tok_s': 4064}
+2026-12-07 22:56:27 arm R round 3 done
+2026-12-07 22:56:59 up N (r3) after 25 s
+saved 22 answers to /home/nothuman/rb/ab-1/text-N-r3.json
+{'name': 'N-r3', 'k': 13, 'prompt_tokens': 31863, 'ttft_s': 4.88, 'prefill_tok_s': 6531}
+{'name': 'N-r3', 'k': 13, 'prompt_tokens': 30881, 'ttft_s': 4.77, 'prefill_tok_s': 6467}
+{'name': 'N-r3', 'k': 52, 'prompt_tokens': 124695, 'ttft_s': 20.13, 'prefill_tok_s': 6194}
+{'name': 'N-r3', 'k': 52, 'prompt_tokens': 118725, 'ttft_s': 19.29, 'prefill_tok_s': 6155}
+2026-12-07 23:01:38 arm N round 3 done
+2026-12-07 23:01:45 AB_DONE

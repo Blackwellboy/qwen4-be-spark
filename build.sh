@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Basalt for one DGX Spark (GB10, CUDA 13.0, sm_121) with this repo's patches.
 # Upstream: github.com/jesdga95/basalt (MIT) at 1a2f6c94 (main, 7 Dec 2026), plus patches/0001-0003.
-# BRANCH try/upstream-rebase: a candidate under test, not the published recipe (main).
+# Published recipe since 8 Dec 2026; the previous one (fb5945a32 + ten patches) is tag v1-fb5945a32.
 set -euo pipefail
 export PATH=/usr/local/cuda/bin:$PATH
 export LD_LIBRARY_PATH=/usr/local/cuda-13.0/targets/sbsa-linux/lib:${LD_LIBRARY_PATH:-}

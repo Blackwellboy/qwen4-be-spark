@@ -1,0 +1,12 @@
+{"arm": "R", "round": 1, "mode": "greedy", "think": false, "code": 178.2, "prose": 92.0, "chat": 120.7, "other": 94.1}
+{"arm": "R", "round": 1, "mode": "sampled", "think": false, "code": 179.0, "prose": 99.2, "chat": 112.9, "other": 94.6}
+{"arm": "N", "round": 1, "mode": "greedy", "think": false, "code": 172.3, "prose": 101.3, "chat": 115.0, "other": 90.8}
+{"arm": "N", "round": 1, "mode": "sampled", "think": false, "code": 169.1, "prose": 98.2, "chat": 116.3, "other": 94.7}
+{"arm": "N", "round": 2, "mode": "greedy", "think": false, "code": 170.0, "prose": 103.4, "chat": 120.3, "other": 90.7}
+{"arm": "N", "round": 2, "mode": "sampled", "think": false, "code": 169.1, "prose": 101.5, "chat": 119.6, "other": 89.1}
+{"arm": "R", "round": 2, "mode": "greedy", "think": false, "code": 172.4, "prose": 96.6, "chat": 118.4, "other": 95.7}
+{"arm": "R", "round": 2, "mode": "sampled", "think": false, "code": 166.9, "prose": 95.8, "chat": 112.3, "other": 96.8}
+{"arm": "R", "round": 3, "mode": "greedy", "think": false, "code": 175.2, "prose": 101.1, "chat": 114.9, "other": 92.8}
+{"arm": "R", "round": 3, "mode": "sampled", "think": false, "code": 170.7, "prose": 97.1, "chat": 115.5, "other": 90.4}
+{"arm": "N", "round": 3, "mode": "greedy", "think": false, "code": 167.2, "prose": 103.8, "chat": 122.4, "other": 95.4}
+{"arm": "N", "round": 3, "mode": "sampled", "think": false, "code": 163.2, "prose": 101.6, "chat": 124.8, "other": 96.5}

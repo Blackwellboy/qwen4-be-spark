@@ -1,0 +1,25 @@
+{"t": "22:28:45", "at": "before R r1", "temp": 55}
+{"t": "22:30:28", "at": "R r1 pf", "temp": 62}
+{"t": "22:31:46", "at": "R r1 greedy", "temp": 65}
+{"t": "22:33:05", "at": "R r1 sampled", "temp": 66}
+{"t": "22:34:24", "at": "before N r1", "temp": 67}
+{"t": "22:36:11", "at": "N r1 pf", "temp": 65}
+{"t": "22:37:02", "at": "N r1 greedy", "temp": 72}
+{"t": "22:38:19", "at": "N r1 sampled", "temp": 66}
+{"t": "22:39:40", "at": "before N r2", "temp": 66}
+{"t": "22:41:26", "at": "N r2 pf", "temp": 65}
+{"t": "22:42:17", "at": "N r2 greedy", "temp": 70}
+{"t": "22:43:34", "at": "N r2 sampled", "temp": 66}
+{"t": "22:44:52", "at": "before R r2", "temp": 67}
+{"t": "22:46:43", "at": "R r2 pf", "temp": 65}
+{"t": "22:48:00", "at": "R r2 greedy", "temp": 66}
+{"t": "22:49:19", "at": "R r2 sampled", "temp": 65}
+{"t": "22:50:41", "at": "before R r3", "temp": 64}
+{"t": "22:52:31", "at": "R r3 pf", "temp": 61}
+{"t": "22:53:47", "at": "R r3 greedy", "temp": 67}
+{"t": "22:55:06", "at": "R r3 sampled", "temp": 62}
+{"t": "22:56:27", "at": "before N r3", "temp": 62}
+{"t": "22:58:15", "at": "N r3 pf", "temp": 60}
+{"t": "22:59:05", "at": "N r3 greedy", "temp": 66}
+{"t": "23:00:22", "at": "N r3 sampled", "temp": 61}
+{"t": "23:01:45", "at": "end", "temp": 56}

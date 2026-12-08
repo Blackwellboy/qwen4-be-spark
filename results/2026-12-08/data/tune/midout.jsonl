@@ -1,0 +1,6 @@
+{"cfg": "base", "round": 1, "mode": "greedy", "think": false, "code": 173.0, "prose": 103.1, "chat": 120.8, "other": 100.6}
+{"cfg": "mo", "round": 1, "mode": "greedy", "think": false, "code": 169.7, "prose": 107.7, "chat": 122.8, "other": 98.9}
+{"cfg": "base", "round": 2, "mode": "greedy", "think": false, "code": 178.1, "prose": 104.8, "chat": 121.0, "other": 96.9}
+{"cfg": "mo", "round": 2, "mode": "greedy", "think": false, "code": 170.8, "prose": 103.6, "chat": 125.0, "other": 94.2}
+{"cfg": "base", "round": 3, "mode": "greedy", "think": false, "code": 177.1, "prose": 99.9, "chat": 121.3, "other": 93.8}
+{"cfg": "mo", "round": 3, "mode": "greedy", "think": false, "code": 181.8, "prose": 106.3, "chat": 119.5, "other": 102.8}
