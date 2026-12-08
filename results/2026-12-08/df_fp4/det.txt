@@ -1,0 +1,3 @@
+B vs B-2: {"identical": 0, "of": 22}
+F vs F-2: {"identical": 22, "of": 22}
+B-2 vs F-2: {"identical": 22, "of": 22}

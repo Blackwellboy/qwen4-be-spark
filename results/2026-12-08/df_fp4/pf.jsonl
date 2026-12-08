@@ -1,0 +1,2 @@
+{"name": "B", "k": 30, "prompt_tokens": 72566, "ttft_s": 11.18, "prefill_tok_s": 6489}
+{"name": "B", "k": 30, "prompt_tokens": 70298, "ttft_s": 10.8, "prefill_tok_s": 6511}

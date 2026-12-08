@@ -7,7 +7,8 @@ with the DFlash2 block drafter built in, and the settings a Spark needs.
 Model file: [BlackwellBoy/Qwen4-35B-A3B-BE-Spark](https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-Spark) on Hugging Face.
 
 **New on 8 Dec 2026:** rebuilt on upstream Basalt `1a2f6c94`. Prompt reading is **52% faster** (6,477 vs 4,275 tok/s at
-30K tokens), prose +4-7%, chat +1-5%, code the same, quality the same. The previous recipe (Basalt `fb5945a32` + ten
+30K tokens), prose +4-7%, chat +1-5%, code the same, quality the same. Later the same day, patch 0004 (drafter in NVFP4) added
+another 1-2% with identical answers. The previous recipe (Basalt `fb5945a32` + ten
 patches, GPTQ pack) is kept as tag [`v1-fb5945a32`](https://github.com/Blackwellboy/qwen4-be-spark/tree/v1-fb5945a32).
 
 ## Headline numbers (one DGX Spark, one user)
@@ -17,7 +18,7 @@ patches, GPTQ pack) is kept as tag [`v1-fb5945a32`](https://github.com/Blackwell
 | **This recipe** (`Qwen4-35B-A3B-BE-Spark-H2.basalt`, 47.9 GB) | **170-177 tok/s** | **100-104** | **118-120** | **6,477 / 6,165 tok/s** | 0.074 | 89.7% |
 | Previous recipe (v1, GPTQ pack) | 170-175 | 96-97 | 113-119 | 4,275 / 4,048 | 0.073 | 90.0% |
 
-Same Spark, six interleaved rounds of both builds (median per kind, greedy and sampled), greedy, thinking off,
+Measured with patches 0001-0003 (patch 0004 adds 1-2%, see below). Same Spark, six interleaved rounds of both builds (median per kind, greedy and sampled), greedy, thinking off,
 400-token answers, **a different prompt every request**:
 
 | tok/s | Code | Prose | Chat | Other languages |
@@ -47,7 +48,7 @@ On a DGX Spark with CUDA 13.0:
 
 ```sh
 git clone https://github.com/Blackwellboy/qwen4-be-spark && cd qwen4-be-spark
-./build.sh                                   # Basalt 1a2f6c94 + patches/0001-0003, sm_121
+./build.sh                                   # Basalt 1a2f6c94 + patches/0001-0004, sm_121
 hf download BlackwellBoy/Qwen4-35B-A3B-BE-Spark Qwen4-35B-A3B-BE-Spark-H2.basalt --local-dir models
 host/tune-host.sh                            # optional, recommended: vm.compaction_proactiveness=0
 serve/serve.sh models/Qwen4-35B-A3B-BE-Spark-H2.basalt 8080
@@ -56,7 +57,7 @@ serve/serve.sh models/Qwen4-35B-A3B-BE-Spark-H2.basalt 8080
 Keep the model file on a local disk (not a network share). OpenAI-compatible API at `http://127.0.0.1:8080/v1`, model
 name `qwen4`. Thinking is on by default; turn it off per request with `"chat_template_kwargs": {"enable_thinking": false}`.
 
-Settings (`serve/spark.json`): `drafter: dflash2`, `exp: dec_gguf=1,head_q8=1,tile_min=9` (below), `ple-io: ram`
+Settings (`serve/spark.json`): `drafter: dflash2`, `exp: dec_gguf=1,head_q8=1,tile_min=9,df_fp4=2` (below), `ple-io: ram`
 (n-gram table in RAM, ~20 GB), int8 KV, 262,144 context, and `max-running: 8`. **Tuned for one Spark (TP1):**
 `max-running: 8` sizes the KV cache to fit the Spark's 128 GB with full 262K context.
 
@@ -80,6 +81,9 @@ Applied to Basalt `1a2f6c94` they give a source tree identical to the one measur
 2. `--exp head_q8` / `dec_gguf`: a pack holding two forms keeps both (Q8_0 verify head and GPTQ decode beside the int8 rows)
 3. `--exp tile_min=N`: decode windows under N tokens stay on the grouped expert kernels (upstream runs the tensor-core
    kernels at every size, which cost one-user decode about 18% on GB10)
+4. `--exp df_fp4=N` (added 8 Dec): the DFlash2 drafter's projections in NVFP4 instead of Q8_0, made at load. Drafts only,
+   answers unchanged (22/22 identical); +1-2% in two A/Bs on two Sparks, mostly prose and other languages
+   ([details](results/2026-12-08/df_fp4/))
 
 Most of the previous ten patches are now upstream (planar head, balanced prompt chunks, TMA streaming experts) or
 superseded by upstream's drafter path. Ports of the GB10 kernel work by Maxrio9 and Nipale-ai are in upstream and patch 1.
