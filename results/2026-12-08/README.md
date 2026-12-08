@@ -1,7 +1,7 @@
 # Our decode work on upstream Basalt main (7-8 Dec 2026)
 
 Aaron approved the rebase route: move our decode work onto upstream Basalt main, to get upstream's faster prompt reading
-while keeping our decode speed. Nothing here is public.
+while keeping our decode speed. Published as the recipe on 8 Dec 2026 (tag v1-fb5945a32 is the previous one).
 - **Code:** `qwen4-be-spark` branch `try/upstream-rebase` (Basalt `1a2f6c94` + patches 0001-0003, `pack/make-h2.sh`).
 - **Machines:**
   - GPU runs on nothuman.
