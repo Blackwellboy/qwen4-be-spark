@@ -1,0 +1,7 @@
+{"test": "card_text", "pass": true, "answer": "ORANGE-7351", "prompt": 501, "tokens": 8, "ttft_s": 0.56, "tok_s": 189.4}
+{"test": "card_shapes", "pass": true, "answer": "red circle, blue square, green triangle", "prompt": 504, "tokens": 9, "ttft_s": 0.44, "tok_s": 335.6}
+{"test": "count", "pass": true, "answer": "7", "prompt": 351, "tokens": 2, "ttft_s": 0.46, "tok_s": null}
+{"test": "chart", "pass": true, "answer": "Thu: 44", "prompt": 586, "tokens": 6, "ttft_s": 0.58, "tok_s": 258.2}
+{"test": "table", "pass": true, "answer": "Brisk: 131,750", "prompt": 420, "tokens": 12, "ttft_s": 0.51, "tok_s": 225.8}
+{"test": "describe", "pass": true, "answer": "The image features a clean, minimalist design with a white background. At the top, bold black text reads \"ACCESS CODE: ORANGE-7351,\" centered and prominently displayed. Below the text, three geometric shapes are arranged horizontally and evenly spaced. On the left is a solid red circle, vibrant and ", "prompt": 484, "tokens": 174, "ttft_s": 0.37, "tok_s": 117.8}
+{"test": "long_200000", "pass": true, "answer": "ORANGE-7351", "prompt": 199591, "tokens": 8, "ttft_s": 32.42, "tok_s": 253.9}

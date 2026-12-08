@@ -58,7 +58,7 @@ Keep the model file on a local disk (not a network share). OpenAI-compatible API
 name `qwen4`. Thinking is on by default; turn it off per request with `"chat_template_kwargs": {"enable_thinking": false}`.
 
 Settings (`serve/spark.json`): `drafter: dflash2`, `exp: dec_gguf=1,head_q8=1,tile_min=9,df_fp4=2` (below), `ple-io: ram`
-(n-gram table in RAM, ~20 GB), int8 KV, 262,144 context, and `max-running: 8`. **Tuned for one Spark (TP1):**
+(n-gram table in RAM, ~20 GB), int8 KV, 262,144 context, `vision: dynamic` (images on, below), and `max-running: 8`. **Tuned for one Spark (TP1):**
 `max-running: 8` sizes the KV cache to fit the Spark's 128 GB with full 262K context.
 
 ## The model file (pack H2)
@@ -102,6 +102,18 @@ Basalt is MIT (`patches/LICENSE-basalt-MIT`).
   `bench/drafter_identity.sh` (the same with the drafter on and off).
 - Single-prompt tests that repeat one prompt (like sparkDash) read higher than ours.
 
+## Images
+
+Images are on (`"vision": "dynamic"`, added 9 Dec): send them as OpenAI `image_url` parts (base64 or a URL). The encoder holds
+no memory at rest and borrows room only while it reads a picture. Measured on one Spark, vision on vs off, arms off/on/off/on:
+- Text speed unchanged (greedy code 180-188 vs 178-187 tok/s, prose 103-104 vs 106), about 1 GB more RAM in use, greedy text
+  identical (22/22).
+- `bench/imgtest.py` (pictures with known answers: a code written in the image, three shapes and colours in order, counting
+  7 dots, a bar chart, a table, a description, and the same picture after a 199,591-token prompt): **7/7 correct**. Small
+  pictures answer in about 0.5 s; the long one in 32 s.
+
+Details: [results/2026-12-09/vision](results/2026-12-09/vision/). Set `"vision": "off"` for text only.
+
 ## Many users
 
 Basalt runs one model copy and its DFlash2 path does not batch well. For several users on one Spark, use
@@ -118,7 +130,6 @@ Basalt runs one model copy and its DFlash2 path does not batch well. For several
   and please send us the kernel log (`journalctl -k -b -1`) and Basalt's `engine.log`.
 - At long prompts, greedy output with a drafter on can differ from no-drafter output after some hundred characters (also in
   unmodified Basalt); short prompts match exactly.
-- Text only (vision off in our tests).
 
 ## Credits
 
