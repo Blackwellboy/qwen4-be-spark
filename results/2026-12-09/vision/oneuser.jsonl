@@ -1,0 +1,4 @@
+{"arm": "N", "round": 1, "mode": "greedy", "think": false, "code": 187.1, "prose": 106.0, "chat": 120.9, "other": 100.1}
+{"arm": "V", "round": 2, "mode": "greedy", "think": false, "code": 179.6, "prose": 104.2, "chat": 121.1, "other": 97.3}
+{"arm": "N", "round": 3, "mode": "greedy", "think": false, "code": 177.7, "prose": 106.0, "chat": 120.7, "other": 94.9}
+{"arm": "V", "round": 4, "mode": "greedy", "think": false, "code": 188.2, "prose": 102.8, "chat": 122.8, "other": 96.7}
