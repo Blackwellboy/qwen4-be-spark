@@ -1,5 +1,8 @@
 # Qwen4 35B Blackwell Edition on one DGX Spark
 
+> **Taking over this project?** See [HANDOFF.md](HANDOFF.md) ("Handoff for Aaron's agent").
+
+
 The fastest one-user setup we have found for our uncensored Qwen4-35B-A3B ("Blackwell Edition", BE) on **a single NVIDIA
 DGX Spark (GB10, TP1)**: the latest [Basalt](https://github.com/jesdga95/basalt) engine with three patches, a model file
 with the DFlash2 block drafter built in, and the settings a Spark needs.
